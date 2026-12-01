@@ -130,6 +130,12 @@ input::placeholder,textarea::placeholder{color:#767b88;opacity:1}
 .tags li{padding:3px 12px;border:2px solid var(--ink);border-radius:var(--wob);background:var(--paper-hi);overflow-wrap:anywhere}
 .notes-v{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
 .art{display:block;width:100%;max-width:380px;margin:10px auto 0}
+.money{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.num{width:5.2em;min-height:44px;padding:4px 8px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob);font-size:1.05rem}
+.over{color:var(--red)}
+progress{display:block;width:100%;height:12px;accent-color:var(--green);margin-top:8px}
+.rows.shop li{flex-wrap:wrap}
+.pay{display:flex;gap:6px;align-items:center;flex:none;margin-left:auto}
 .empty{color:var(--soft);margin-top:10px}
 details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:1.1rem}
@@ -623,18 +629,43 @@ async function tellOthers(s,i){
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
   toast(await copyText(text)?'Copied. Paste it in a chat that doesn’t include '+who(s)+'.':text);
 }
+const EST=[0,15,50,100];  /* a guess for $, $$ and $$$ until the real cost is typed */
+const money=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{maximumFractionDigits:2});
+function daysLeft(){
+  const n=new Date(),y=n.getFullYear(),t=new Date(y,n.getMonth(),n.getDate());
+  let x=new Date(y,11,25);if(t>x)x=new Date(y+1,11,25);
+  return Math.round((x-t)/864e5);
+}
 function shopping(draw){
-  const all=myClaims(),el=h('div',null,h('div',{class:'title'},h('h1',null,'My shopping list'),doodle('gift')));
+  const all=myClaims(),d=daysLeft(),people=[...family.values()];
+  const el=h('div',null,h('div',{class:'title'},h('h1',null,'My shopping list'),doodle('gift')),
+    h('p',{class:'lede',id:'countdown'},d===0?'It’s Christmas Day.':d===1?'1 day to Christmas.':d+' days to Christmas.'));
   if(!all.length){el.append(h('p',{class:'empty'},'Nothing yet. Tap “I’m getting this” on someone’s sheet and it lands here.'));return el}
-  const left=all.filter(x=>!x.c.b).length;
-  el.append(h('p',{class:'lede'},left?left+' still to buy, '+(all.length-left)+' bought.':'All '+all.length+' bought. Well done.'));
-  for(const s of family.values()){
-    const rows=all.filter(x=>x.s===s);if(!rows.length)continue;
+  const cost=x=>x.c.$!=null?x.c.$:EST[x.i.p];
+  const budgets=prefs.budget&&typeof prefs.budget==='object'?prefs.budget:(prefs.budget={});
+  const covered=people.filter(s=>all.some(x=>x.s===s)).length,left=all.filter(x=>!x.c.b).length;
+  const total=all.reduce((n,x)=>n+cost(x),0),cap=people.reduce((n,s)=>n+(budgets[s.id]||0),0);
+  el.append(h('p',{class:'note',id:'progress'},covered+' of '+people.length+(people.length===1?' person has':' people have')+' something marked. '+
+    (left?left+' still to buy, '+(all.length-left)+' bought. ':'Everything is bought. ')+'About '+money(total)+(cap?' of '+money(cap)+' planned':'')+' so far.'),
+    h('p',{class:'hint'},'Costs are guesses from the $ signs until you type what you paid. Budgets and costs stay on this phone.'));
+  for(const s of people){
+    const rows=all.filter(x=>x.s===s),sum=rows.reduce((n,x)=>n+cost(x),0),b=budgets[s.id]||0;
     el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'For '+who(s))),
-      h('ul',{class:'rows'},rows.map(({i,c})=>h('li',{class:c.b?'got':''},
+      h('div',{class:'money'},
+        h('label',{for:'bud-'+s.id},'Budget $'),
+        h('input',{type:'number',class:'num',id:'bud-'+s.id,min:0,step:1,inputmode:'decimal',value:b||'',placeholder:'none',
+          onchange:e=>{const v=Math.max(0,+e.target.value||0);if(v)budgets[s.id]=v;else delete budgets[s.id];savePrefs();draw('bud-'+s.id)}}),
+        rows.length?h('span',{class:b&&sum>b?'over':''},'About '+money(sum)+(b?' of '+money(b)+(sum>b?', over by '+money(sum-b):''):'')):null),
+      b?h('progress',{max:b,value:Math.min(sum,b),'aria-label':'Spent on '+who(s)+' against the budget'}):null,
+      rows.length?h('ul',{class:'rows shop'},rows.map(({i,c})=>h('li',{class:c.b?'got':''},
         h('label',{class:'check'},h('input',{type:'checkbox',id:'b-'+i.id,checked:!!c.b,'aria-label':'Bought '+i.t,onchange:e=>{c.b=e.target.checked?1:0;store.set(LS.claims,claims);draw('b-'+i.id)}}),
           h('span',null,h('span',{class:'it'},i.t),i.p?h('span',{class:'price'},'$'.repeat(i.p)):null)),
-        i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null)))));
+        h('span',{class:'pay'},
+          h('label',{for:'c-'+i.id,'aria-label':'Cost of '+i.t+' in dollars'},'$'),
+          h('input',{type:'number',class:'num',id:'c-'+i.id,min:0,step:'any',inputmode:'decimal',value:c.$!=null?c.$:'',placeholder:EST[i.p]||'cost',
+            onchange:e=>{const v=e.target.value.trim();if(v===''||isNaN(+v))delete c.$;else c.$=Math.max(0,+v);store.set(LS.claims,claims);draw('c-'+i.id)}}),
+          i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null)))):
+        h('p',{class:'empty'},'Nothing marked for '+who(s)+' yet.')));
   }
   return el;
 }
