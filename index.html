@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Christmas Cheat Sheet</title>
+<meta name="description" content="A hand-drawn gift guide: sizes, wishes and what not to buy. Fill yours in and send the link.">
+<meta property="og:title" content="The Christmas Cheat Sheet">
+<meta property="og:description" content="Sizes, wishes and what not to buy. Open to see the sheet.">
+<meta name="theme-color" content="#17402d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cheat Sheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23fbf5e3'/%3E%3Cpath d='M32 10 21 26h6L16 40h8L13 54h38L40 40h8L37 26h6z' fill='%231f5c3a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fbf5e3; --paper-hi:#fffdf4; --ink:#232733; --soft:#555b6b;
+  --red:#b3261e; --green:#1f5c3a; --bg:#17402d;
+  --wob:255px 15px 225px 15px/15px 225px 15px 255px;
+  --wob2:15px 225px 15px 255px/255px 15px 225px 15px;
+  --hand:"Patrick Hand","Chalkboard SE","Comic Sans MS","Segoe Print",cursive;
+  --head:"Caveat","Patrick Hand","Chalkboard SE","Comic Sans MS",cursive;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--bg) radial-gradient(circle at 50% -10%,#24593f 0,#17402d 60%);background-attachment:fixed;color:var(--ink);font:19px/1.35 var(--hand)}
+button,input,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--head);font-weight:700;margin:0;line-height:1.05}
+p{margin:.4em 0}
+a{color:var(--red)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid #1766c2;outline-offset:2px;border-radius:6px}
+.skip{position:absolute;left:8px;top:-60px;background:var(--paper);padding:10px 14px;z-index:20;border-radius:8px}
+.skip:focus{top:8px}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:30}
+
+.top{position:relative;z-index:6;display:flex;gap:8px;justify-content:center;padding:calc(10px + env(safe-area-inset-top)) 12px 0}
+.top button{min-height:46px;padding:6px 18px;background:transparent;color:#fdf8ea;border:2px solid #fdf8ea;border-radius:var(--wob);cursor:pointer;font-size:1.05rem}
+.top button[aria-current="page"]{background:#fdf8ea;color:var(--ink)}
+
+.paper{position:relative;z-index:1;max-width:720px;margin:12px auto 20px;padding:20px 16px 22px;background:var(--paper);border-radius:5px;box-shadow:0 2px 0 rgba(0,0,0,.2),0 16px 34px rgba(0,0,0,.4)}
+@media(min-width:760px){.paper{padding:34px 44px 30px;margin-top:20px}}
+.foot{position:relative;z-index:6;max-width:720px;margin:0 auto;padding:0 16px calc(26px + env(safe-area-inset-bottom));color:#e8e2cd;font-size:.95rem;text-align:center}
+.foot button{background:none;border:0;color:#fff;text-decoration:underline;cursor:pointer;min-height:44px;padding:0 8px}
+
+.title{display:flex;align-items:flex-end;gap:10px;margin-bottom:4px}
+.title h1{font-size:clamp(2.2rem,9.5vw,3.3rem);flex:1}
+.title .dd{width:58px;flex:none}
+.lede{color:var(--soft);margin:2px 0 14px}
+.dd{display:inline-block;width:46px;color:var(--ink)}
+.dd svg{display:block;width:100%;height:auto;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.dd .f{fill:currentColor;stroke:none}
+
+.sec{margin-top:20px}
+.sec-h{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+h2{font-size:1.75rem;padding:0 14px 5px 2px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 8' preserveAspectRatio='none'%3E%3Cpath d='M2 5C40 1 82 8 122 4s82-3 176 1' fill='none' stroke='%23232733' stroke-width='2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") left bottom/100% 8px no-repeat}
+.hint{color:var(--soft);font-size:.95rem}
+
+label.f, .f-l{display:block;font-size:1rem;color:var(--soft);margin-bottom:2px}
+input[type=text],input[type=url],textarea{width:100%;min-height:48px;padding:8px 12px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob);font-size:1.05rem}
+textarea{min-height:96px;resize:vertical;border-radius:14px 22px 16px 24px}
+input::placeholder,textarea::placeholder{color:#767b88;opacity:1}
+.name{margin-top:6px}
+.name input{font-family:var(--head);font-size:1.7rem;font-weight:700}
+.sizes{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:8px}
+@media(min-width:620px){.sizes{grid-template-columns:repeat(4,1fr)}}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:8px 16px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob2);cursor:pointer;font-size:1.05rem;text-decoration:none;color:var(--ink)}
+.btn:active{transform:translateY(1px)}
+.btn.red{background:var(--red);color:#fff;border-color:#7c1711}
+.btn.quiet{border-style:dashed;color:var(--soft)}
+.btn.small{min-height:44px;padding:4px 12px;font-size:1rem}
+
+.chips{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;max-width:100%;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob)}
+.chip.open{background:#fdeeb9}
+.chip button{background:none;border:0;cursor:pointer;min-height:44px}
+.chip-main{padding:4px 4px 4px 14px;text-align:left;overflow-wrap:anywhere;min-width:44px}
+.chip-x{padding:0 12px 0 8px;font-size:1.3rem;color:var(--red);min-width:44px}
+.price{color:var(--green);font-weight:700;margin-left:6px;letter-spacing:1px}
+.lk{margin-left:6px;color:var(--red)}
+.add{display:flex;gap:8px;margin-top:10px}
+.add input{flex:1;min-width:0}
+.editor{margin-top:10px;padding:12px;border:2px dashed var(--ink);border-radius:16px 22px 14px 24px;background:#fff9df;display:grid;gap:10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;border:0;padding:0;margin:0}
+.seg legend{padding:0;color:var(--soft);font-size:1rem;margin-bottom:2px}
+.seg label{position:relative;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:inline-flex;align-items:center;justify-content:center;min-width:56px;min-height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:var(--wob);background:var(--paper-hi)}
+.seg input:checked+span{background:var(--green);color:#fff;border-color:#113a24}
+.seg input:focus-visible+span{outline:3px solid #1766c2;outline-offset:2px}
+.rowb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rowb .grow{flex:1}
+
+.pad{display:block;width:100%;max-width:460px;aspect-ratio:92/58;background:var(--paper-hi);border:2px dashed var(--ink);border-radius:14px 24px 16px 22px;touch-action:none;cursor:crosshair;margin-top:8px}
+.ink{fill:none;stroke:var(--ink);stroke-width:.8;stroke-linecap:round;stroke-linejoin:round}
+
+.actions{position:sticky;bottom:0;z-index:4;margin:22px -16px -22px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--paper);border-top:2px dashed var(--ink);display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-radius:0 0 5px 5px}
+@media(min-width:760px){.actions{margin:26px -44px -30px;padding:12px 44px}}
+.actions .red{flex:1 1 180px}
+.saved{color:var(--green);font-size:.95rem;min-width:5.5em}
+.more{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+.share{margin-top:14px;padding:12px;border:2px solid var(--ink);border-radius:16px 22px 14px 24px;background:#fff9df}
+.share input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;border-radius:10px}
+.note{padding:10px 12px;border:2px dashed var(--green);border-radius:14px 22px 16px 24px;background:#eef6e6;margin:10px 0}
+.warn{border-color:var(--red);background:#fdeceb}
+
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;margin:0 -4px;-webkit-overflow-scrolling:touch}
+.tabs button{flex:none;min-height:46px;padding:4px 16px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob);cursor:pointer;font-family:var(--head);font-size:1.4rem;font-weight:700}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--paper)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:4px 0 6px}
+.check{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+.check input{width:24px;height:24px;accent-color:var(--green);margin:0}
+
+.card .sizes-v{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 0;padding:0}
+.card .sizes-v div{display:flex;gap:6px;align-items:baseline}
+.card dt{color:var(--soft)}
+.card dd{margin:0;font-family:var(--head);font-size:1.5rem;font-weight:700;border-bottom:2px solid var(--ink);padding:0 6px;line-height:1.1}
+.rows{list-style:none;margin:8px 0 0;padding:0}
+.rows li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1.5px dashed #b9b29a}
+.rows li:last-child{border-bottom:0}
+.rows .it{overflow-wrap:anywhere;font-size:1.12rem}
+.rows li.got .it{text-decoration:line-through;text-decoration-color:var(--green);text-decoration-thickness:2px}
+.claim{flex:none;font-size:1rem;padding:4px 12px}
+.claim[aria-pressed="true"]{background:var(--green);color:#fff;border-color:#113a24}
+.tags{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 8px}
+.tags li{padding:3px 12px;border:2px solid var(--ink);border-radius:var(--wob);background:var(--paper-hi);overflow-wrap:anywhere}
+.notes-v{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}
+.art{display:block;width:100%;max-width:380px;margin:10px auto 0}
+.empty{color:var(--soft);margin-top:10px}
+details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:1.1rem}
+
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:#fff;padding:10px 14px;border-radius:14px 20px 14px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+#toast:empty{display:none}
+#toast button{min-height:44px;background:var(--paper);color:var(--ink);border:0;border-radius:var(--wob);padding:4px 14px;cursor:pointer}
+
+#print-root{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+@media print{
+  @page{margin:11mm}
+  html,body{background:#fff!important}
+  body>*:not(#print-root){display:none!important}
+  #print-root{display:block;width:700px;margin:0 auto;font-size:16px}
+  .card h2{font-size:1.45rem}
+  .card .sec{margin-top:12px;break-inside:avoid}
+  .card .cols{columns:2;column-gap:28px}
+  .rows li{padding:3px 0}
+}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<a class="skip" href="#main">Skip to the sheet</a>
+<nav class="top" aria-label="Pages">
+  <button type="button" id="nav-edit">My sheet</button>
+  <button type="button" id="nav-family">Family</button>
+</nav>
+<main id="main" tabindex="-1"></main>
+<p class="foot">Everything stays on this phone. A shared link carries the whole sheet inside the link: no accounts, no server.
+  <button type="button" id="snow-btn" aria-pressed="true">Snow: on</button></p>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print-root"></div>
+
+<script>
+(()=>{'use strict';
+/*codec*/
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function lzw(src){
+  const out=[],dict=new Map();let acc=0,nb=0,bits=9,next=256,w=src[0];
+  const put=c=>{acc|=c<<nb;nb+=bits;while(nb>=8){out.push(acc&255);acc>>>=8;nb-=8}};
+  for(let i=1;i<src.length;i++){
+    const c=src[i],k=w*256+c,f=dict.get(k);
+    if(f!==undefined)w=f;
+    else{put(w);if(next<65536){dict.set(k,next++);if(next>(1<<bits))bits++}w=c}
+  }
+  put(w);if(nb)out.push(acc&255);
+  return Uint8Array.from(out);
+}
+function unlzw(src,limit){
+  limit=limit||400000;
+  const dict=[],out=[];for(let i=0;i<256;i++)dict.push([i]);
+  let acc=0,nb=0,pos=0,bits=9,j=0,prev=null;
+  for(;;){
+    if(Math.min(256+j,65536)>(1<<bits))bits++;
+    while(nb<bits&&pos<src.length){acc|=src[pos++]<<nb;nb+=8}
+    if(nb<bits)break;
+    const code=acc&((1<<bits)-1);acc>>>=bits;nb-=bits;j++;
+    let e;
+    if(code<dict.length)e=dict[code];
+    else if(code===dict.length&&prev)e=prev.concat(prev[0]);
+    else throw new Error('bad code');
+    for(let i=0;i<e.length;i++)out.push(e[i]);
+    if(out.length>limit)throw new Error('too big');
+    if(prev&&dict.length<65536)dict.push(prev.concat(e[0]));
+    prev=e;
+  }
+  return Uint8Array.from(out);
+}
+function b64(u){
+  let s='',i=0;
+  for(;i+2<u.length;i+=3){const n=u[i]<<16|u[i+1]<<8|u[i+2];s+=B64[n>>18]+B64[n>>12&63]+B64[n>>6&63]+B64[n&63]}
+  if(i+1===u.length){const n=u[i]<<16;s+=B64[n>>18]+B64[n>>12&63]}
+  else if(i+2===u.length){const n=u[i]<<16|u[i+1]<<8;s+=B64[n>>18]+B64[n>>12&63]+B64[n>>6&63]}
+  return s;
+}
+function unb64(s){
+  const out=[];let acc=0,nb=0;
+  for(let i=0;i<s.length;i++){const v=B64.indexOf(s[i]);if(v<0)throw new Error('bad char');acc=acc<<6|v;nb+=6;if(nb>=8){nb-=8;out.push(acc>>nb&255);acc&=(1<<nb)-1}}
+  return Uint8Array.from(out);
+}
+/*end codec*/
+
+/* ---------- the sheet ---------- */
+const SECTIONS=[
+  {k:'need',title:'Things I need',ph:'e.g. storage bins for the garage',claim:1,dd:'car'},
+  {k:'love',title:'Things I’d love',ph:'e.g. a zip-up hoodie, dark teal',claim:1,dd:'lego'},
+  {k:'nope',title:'Things I don’t want',ph:'e.g. mugs',claim:0,dd:'mushroom'},
+  {k:'treats',title:'Favorite treats / stocking stuffer ideas',ph:'e.g. Lindor truffles',claim:1,dd:'gift'},
+  {k:'shops',title:'Favorite shops',ph:'e.g. the bookshop on Main',claim:0,dd:'cat'},
+  {k:'cards',title:'Gift cards I’d appreciate',ph:'e.g. Starbucks',claim:1,dd:''}
+];
+const SIZES=[['shirt','Shirt','XL'],['coat','Coat / jacket','2XL'],['pants','Pants','36 × 32'],['shoes','Shoes','11½']];
+const STICKERS=['tree','car','lego','mushroom','gift','cat'];
+const STICKER_NAMES={tree:'Christmas tree',car:'Car',lego:'Brick head',mushroom:'Mushroom',gift:'Present',cat:'Cat'};
+const PRICE_WORDS=['Any','$','$$','$$$'];
+const MAX_POINTS=1200;
+const PEN='!'+Array.from({length:92},(_,i)=>String.fromCharCode(35+i)).filter(c=>c!=='\\').join('');  /* 92 marks, safe inside JSON */
+
+const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(n));let s='';for(const b of r)s+=a[b%a.length];return s};
+const blank=()=>({id:rid(8),name:'',t:0,sizes:{shirt:'',coat:'',pants:'',shoes:''},lists:{need:[],love:[],nope:[],treats:[],shops:[],cards:[]},notes:'',doodle:[],stickers:STICKERS.slice()});
+const isEmpty=s=>!s.name.trim()&&!s.notes.trim()&&!s.doodle.length&&SIZES.every(([k])=>!s.sizes[k].trim())&&SECTIONS.every(x=>!s.lists[x.k].length);
+const allItems=s=>SECTIONS.flatMap(x=>s.lists[x.k]);
+const who=s=>s.name.trim()||'Someone';
+
+function cleanUrl(u){
+  u=String(u||'').trim();if(!u)return'';
+  if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
+  try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&x.hostname.includes('.')?x.href.slice(0,500):''}catch(e){return''}
+}
+const okStroke=s=>typeof s==='string'&&s.length>=2&&s.length%2===0&&s.length<=1200&&[...s].every(c=>PEN.includes(c));
+
+function pack(s){
+  return [1,s.id,s.name,s.t,SIZES.map(([k])=>s.sizes[k]||''),
+    SECTIONS.map(x=>s.lists[x.k].map(i=>{const a=[i.id,i.t];if(i.u||i.p)a.push(i.u||'');if(i.p)a.push(i.p);return a})),
+    s.notes,s.doodle,s.stickers.map(x=>STICKERS.indexOf(x)).filter(x=>x>=0).join('')];
+}
+function unpack(a){
+  if(!Array.isArray(a)||a[0]!==1)throw new Error('version');
+  const S=(v,n)=>typeof v==='string'?v.slice(0,n):'';
+  const s=blank(),seen=new Set();
+  const id=S(a[1],16).replace(/[^a-z0-9]/g,'');if(id.length<4)throw new Error('id');
+  s.id=id;s.name=S(a[2],40);s.t=Number(a[3])||0;
+  SIZES.forEach(([k],i)=>{s.sizes[k]=S(a[4]&&a[4][i],24)});
+  SECTIONS.forEach((x,i)=>{
+    const L=a[5]&&a[5][i];if(!Array.isArray(L))return;
+    for(const r of L.slice(0,60)){
+      if(!Array.isArray(r))continue;
+      const t=S(r[1],120).trim(),iid=S(r[0],8).replace(/[^a-z0-9]/g,'');
+      if(!t||!iid||seen.has(iid))continue;seen.add(iid);
+      s.lists[x.k].push({id:iid,t,u:cleanUrl(S(r[2],500)),p:[1,2,3].includes(r[3])?r[3]:0});
+    }
+  });
+  s.notes=S(a[6],1000);
+  s.doodle=Array.isArray(a[7])?a[7].filter(okStroke).slice(0,300):[];
+  s.stickers=[...new Set(S(a[8],12).split('').map(n=>STICKERS[+n]).filter(Boolean))];
+  return s;
+}
+const encode=s=>b64(lzw(new TextEncoder().encode(JSON.stringify(pack(s)))));
+const decode=str=>unpack(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(unlzw(unb64(str)))));
+
+/* ---------- what this phone remembers ---------- */
+const LS={mine:'xcs.mine.v1',family:'xcs.family.v1',claims:'xcs.claims.v1',prefs:'xcs.prefs.v1'};
+const store={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+};
+let mine;try{mine=unpack(store.get(LS.mine))}catch(e){mine=blank();store.set(LS.mine,pack(mine))}
+const family=new Map();
+for(const p of store.get(LS.family)||[]){try{const s=unpack(p);family.set(s.id,s)}catch(e){}}
+let claims=store.get(LS.claims);if(!claims||typeof claims!=='object'||Array.isArray(claims))claims={};
+const prefs=Object.assign({hide:false,snow:true,tab:''},store.get(LS.prefs)||{});
+const ui={view:'edit',note:''};
+const saveFamily=()=>store.set(LS.family,[...family.values()].map(pack));
+const savePrefs=()=>store.set(LS.prefs,prefs);
+let saveTimer=0;
+function save(){
+  mine.t=Date.now();
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>{const ok=store.set(LS.mine,pack(mine));const el=document.getElementById('saved');if(el)el.textContent=ok?'Saved ✓':'Could not save on this phone'},200);
+}
+const flush=()=>{clearTimeout(saveTimer);store.set(LS.mine,pack(mine))};
+
+/* ---------- small helpers ---------- */
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){
+  const el=document.createElement(tag);
+  for(const k in attrs||{}){
+    const v=attrs[k];if(v==null||v===false)continue;
+    if(k==='class')el.className=v;
+    else if(k.slice(0,2)==='on')el.addEventListener(k.slice(2),v);
+    else if(k==='value'||k==='checked'||k==='open')el[k]=v;
+    else el.setAttribute(k,v===true?'':v);
+  }
+  for(const kid of kids.flat(9)){if(kid==null||kid===false)continue;el.append(kid.nodeType?kid:document.createTextNode(String(kid)))}
+  return el;
+}
+const fill=(el,...kids)=>el.replaceChildren(...kids.flat(9).filter(k=>k!=null&&k!==false));
+const svgEl=(tag,attrs)=>{const el=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in attrs||{})el.setAttribute(k,attrs[k]);return el};
+const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* the doodles: fixed drawings, never anything a person typed */
+const DOODLES={
+  tree:'<path d="M32 13 21 28h7L16 43h9L12 56h40L39 43h9L36 28h7z"/><path d="M28 56v6h8v-6"/><path d="m32 2 1.6 3.6 3.9.4-2.9 2.6.8 3.8L32 10.5l-3.4 1.9.8-3.8-2.9-2.6 3.9-.4z"/><path d="M26 36q5 3 11 0M21 49q10 4 21 0"/>',
+  car:'<g transform="translate(0 16) scale(.667)"><path d="M6 34c0-6 4-8 12-9l12-12c4-3 22-3 28 0l14 11c12 1 18 4 18 10v2H6z"/><path d="M33 15l-7 9h20V14M50 14v10h16l-9-9"/><circle cx="24" cy="38" r="7.5" fill="#fbf5e3"/><circle cx="72" cy="38" r="7.5" fill="#fbf5e3"/><circle class="f" cx="24" cy="38" r="2.2"/><circle class="f" cx="72" cy="38" r="2.2"/></g><path d="M2 20h7M0 27h6"/>',
+  lego:'<rect x="24" y="5" width="16" height="9" rx="2"/><rect x="11" y="14" width="42" height="38" rx="10"/><rect x="22" y="52" width="20" height="7" rx="1.5"/><circle class="f" cx="24" cy="30" r="2.8"/><circle class="f" cx="40" cy="30" r="2.8"/><path d="M22 38c5 7 15 7 20 0"/>',
+  mushroom:'<path d="M7 35C7 15 23 6 34 6c13 0 24 11 22 29z"/><path d="M24 35c2 11-2 18-2 23h20c0-6-4-12-2-23"/><circle cx="24" cy="20" r="4"/><circle cx="41" cy="18" r="3"/><circle cx="35" cy="28" r="2.4"/><circle cx="15" cy="29" r="2"/>',
+  gift:'<rect x="10" y="27" width="44" height="30" rx="2"/><rect x="7" y="18" width="50" height="9" rx="2"/><path d="M32 18v39M32 18C24 5 13 10 20 18M32 18c8-13 19-8 12 0"/>',
+  cat:'<path d="M12 31c0-12 8-17 20-17s20 5 20 17c0 13-8 21-20 21s-20-8-20-21z"/><path d="M15 22 12 6l14 9M49 22l3-16-14 9"/><circle cx="24" cy="30" r="5.5"/><circle cx="40" cy="30" r="5.5"/><circle class="f" cx="24" cy="30" r="2.2"/><circle class="f" cx="40" cy="30" r="2.2"/><path d="M30 38h4l-2 3zM32 41c-2 4-6 3-6 1M32 41c2 4 6 3 6 1M10 36l-8-2M10 40l-7 2M54 36l8-2M54 40l7 2"/>'
+};
+function doodle(name){
+  const s=h('span',{class:'dd','aria-hidden':'true'});
+  s.innerHTML='<svg viewBox="0 0 64 64">'+DOODLES[name]+'</svg>';
+  return s;
+}
+const strokePts=s=>{const p=[];for(let i=0;i<s.length;i+=2)p.push([PEN.indexOf(s[i]),PEN.indexOf(s[i+1])]);return p};
+function strokeD(p){
+  if(p.length===1)return`M${p[0][0]} ${p[0][1]}h.01`;
+  let d=`M${p[0][0]} ${p[0][1]}`;
+  for(let i=1;i<p.length-1;i++)d+=`Q${p[i][0]} ${p[i][1]} ${(p[i][0]+p[i+1][0])/2} ${(p[i][1]+p[i+1][1])/2}`;
+  const e=p[p.length-1];return d+`L${e[0]} ${e[1]}`;
+}
+function art(strokes,cls,label){
+  /* trimmed to the drawing, so a small doodle does not leave a big empty box */
+  const all=strokes.flatMap(strokePts),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
+  const x0=Math.min(...xs)-2,y0=Math.min(...ys)-2,w=Math.max(...xs)-x0+2,ht=Math.max(...ys)-y0+2;
+  const svg=svgEl('svg',{viewBox:[x0,y0,w,ht].join(' '),class:cls,role:'img','aria-label':label,style:'width:'+Math.max(18,Math.round(w/93*100))+'%'});
+  for(const s of strokes)svg.append(svgEl('path',{class:'ink',d:strokeD(strokePts(s))}));
+  return svg;
+}
+
+let toastTimer=0;
+function toast(msg,action){
+  const t=$('#toast');clearTimeout(toastTimer);
+  fill(t,h('span',null,msg),action?h('button',{type:'button',onclick:()=>{fill(t,);action.fn()}},action.label):null);
+  toastTimer=setTimeout(()=>fill(t,),action?9000:4500);
+}
+async function copyText(text,input){
+  try{await navigator.clipboard.writeText(text);return true}
+  catch(e){try{if(!input)return false;input.focus();input.select();input.setSelectionRange(0,text.length);return document.execCommand('copy')}catch(e2){return false}}
+}
+
+/* ---------- my sheet ---------- */
+function listEditor(sec){
+  const wrap=h('section',{class:'sec'});
+  let open=null;
+  const list=()=>mine.lists[sec.k];
+  const label=it=>[it.t,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗'):null];
+  function draw(focusId){
+    const it=list().find(i=>i.id===open);
+    fill(wrap,
+      h('div',{class:'sec-h'},h('h2',{id:'h-'+sec.k},sec.title),sec.dd&&mine.stickers.includes(sec.dd)?doodle(sec.dd):null),
+      list().length?h('ul',{class:'chips','aria-labelledby':'h-'+sec.k},list().map(i=>h('li',{class:'chip'+(i.id===open?' open':'')},
+        h('button',{type:'button',class:'chip-main',id:'chip-'+i.id,'aria-expanded':String(i.id===open),title:'Add a link or a price',onclick:()=>{open=open===i.id?null:i.id;draw('chip-'+i.id)}},label(i)),
+        h('button',{type:'button',class:'chip-x','aria-label':'Remove '+i.t,onclick:()=>remove(i)},'×')))):null,
+      it?editor(it):null,
+      h('form',{class:'add',onsubmit:e=>{e.preventDefault();add(e.target.elements[0])}},
+        h('label',{class:'sr',for:'add-'+sec.k},'Add to '+sec.title),
+        h('input',{type:'text',id:'add-'+sec.k,placeholder:sec.ph,maxlength:120,autocomplete:'off',enterkeyhint:'done'}),
+        h('button',{type:'submit',class:'btn'},'Add'))
+    );
+    if(focusId){const f=document.getElementById(focusId);if(f)f.focus()}
+  }
+  function add(input){
+    const t=input.value.trim();if(!t)return;
+    if(list().length>=60){toast('That list is full.');return}
+    const used=new Set(allItems(mine).map(i=>i.id));let id;do{id=rid(4)}while(used.has(id));
+    list().push({id,t,u:'',p:0});save();draw('add-'+sec.k);
+  }
+  function remove(i){
+    const L=list();L.splice(L.indexOf(i),1);if(open===i.id)open=null;save();draw('add-'+sec.k);
+    toast('Removed “'+i.t+'”.',{label:'Undo',fn:()=>{L.push(i);save();draw('chip-'+i.id)}});
+  }
+  function editor(it){
+    const relabel=()=>{const b=document.getElementById('chip-'+it.id);if(b)fill(b,...label(it).filter(Boolean))};
+    return h('div',{class:'editor',role:'group','aria-label':'Details for '+it.t},
+      h('div',null,h('label',{class:'f',for:'t-'+it.id},'Item'),
+        h('input',{type:'text',id:'t-'+it.id,value:it.t,maxlength:120,oninput:e=>{const v=e.target.value.trim();if(v){it.t=v;save();relabel()}}})),
+      h('div',null,h('label',{class:'f',for:'u-'+it.id},'Link, if there’s a particular one (optional)'),
+        h('input',{type:'url',id:'u-'+it.id,value:it.u,placeholder:'https://…',inputmode:'url',autocapitalize:'off',autocomplete:'off',
+          onchange:e=>{const raw=e.target.value.trim(),u=cleanUrl(raw);it.u=u;e.target.value=u;save();relabel();if(raw&&!u)toast('That didn’t look like a web link, so it was left off.')}})),
+      h('fieldset',{class:'seg'},h('legend',null,'About how much? ($ under 25 · $$ 25 to 75 · $$$ over 75)'),
+        PRICE_WORDS.map((w,n)=>h('label',null,h('input',{type:'radio',name:'p-'+it.id,value:n,checked:it.p===n,onchange:()=>{it.p=n;save();relabel()}}),h('span',null,w)))),
+      h('div',{class:'rowb'},
+        h('button',{type:'button',class:'btn small quiet',onclick:()=>remove(it)},'Remove'),h('span',{class:'grow'}),
+        h('button',{type:'button',class:'btn small',onclick:()=>{open=null;draw('chip-'+it.id)}},'Done')));
+  }
+  draw();return wrap;
+}
+
+function doodlePad(){
+  const svg=svgEl('svg',{viewBox:'-1 -1 93 59',class:'pad',role:'img','aria-label':'Your doodle. Draw with a finger or a mouse.'});
+  const count=()=>mine.doodle.reduce((n,s)=>n+s.length/2,0);
+  const redraw=()=>{fill(svg,...mine.doodle.map(s=>svgEl('path',{class:'ink',d:strokeD(strokePts(s))})))};
+  let cur=null,live=null;
+  const at=e=>{const r=svg.getBoundingClientRect();return[Math.max(0,Math.min(91,Math.round((e.clientX-r.left)/r.width*93-1))),Math.max(0,Math.min(57,Math.round((e.clientY-r.top)/r.height*59-1)))]};
+  svg.addEventListener('pointerdown',e=>{
+    if(count()>=MAX_POINTS){toast('The doodle is full. Undo a line to draw more.');return}
+    e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(x){}
+    cur=[at(e)];live=svgEl('path',{class:'ink',d:strokeD(cur)});svg.append(live);
+  });
+  svg.addEventListener('pointermove',e=>{
+    if(!cur)return;const p=at(e),l=cur[cur.length-1];
+    if((p[0]!==l[0]||p[1]!==l[1])&&cur.length<400){cur.push(p);live.setAttribute('d',strokeD(cur))}
+  });
+  const end=()=>{if(!cur)return;mine.doodle.push(cur.map(p=>PEN[p[0]]+PEN[p[1]]).join(''));cur=live=null;save()};
+  svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+  redraw();
+  return h('section',{class:'sec'},
+    h('div',{class:'sec-h'},h('h2',null,'Doodle box')),
+    h('p',{class:'hint'},'Optional. Draw something: it travels with your sheet.'),
+    svg,
+    h('div',{class:'rowb',style:'margin-top:8px'},
+      h('button',{type:'button',class:'btn small',onclick:()=>{if(mine.doodle.pop()){save();redraw()}}},'Undo a line'),
+      h('button',{type:'button',class:'btn small quiet',onclick:()=>{if(mine.doodle.length&&confirm('Clear your doodle?')){mine.doodle=[];save();redraw()}}},'Clear')),
+    h('fieldset',{class:'seg',style:'margin-top:14px'},h('legend',null,'Little drawings on your sheet'),
+      STICKERS.map(n=>h('label',null,h('input',{type:'checkbox',id:'st-'+n,checked:mine.stickers.includes(n),onchange:e=>{mine.stickers=STICKERS.filter(x=>x===n?e.target.checked:mine.stickers.includes(x));save();const y=scrollY;render();scrollTo(0,y);document.getElementById('st-'+n)?.focus({preventScroll:true})}}),h('span',null,STICKER_NAMES[n])))));
+}
+
+const shareUrl=()=>location.href.split('#')[0]+'#s='+encode(mine)+'&v=1';
+function viewEdit(){
+  const panel=h('div',{class:'share',hidden:true,id:'share-panel'});
+  function share(){
+    if(isEmpty(mine)){toast('Your sheet is still empty. Add a few things first.');return}
+    if(!mine.name.trim()){toast('Add your name first, so people know whose sheet it is.');$('#name').focus();return}
+    flush();
+    const url=shareUrl(),title=who(mine)+'’s Christmas Cheat Sheet';
+    const input=h('input',{type:'text',readonly:true,value:url,id:'share-link','aria-label':'Your link',onfocus:e=>e.target.select()});
+    panel.hidden=false;
+    fill(panel,
+      h('h3',{style:'font-size:1.5rem'},'Your link is ready'),
+      h('p',{class:'hint'},'The link is the sheet. If you change your sheet later, send a fresh link: what people already marked stays marked.'),
+      location.protocol==='file:'?h('p',{class:'note warn'},'You opened this page as a file on this computer, so this link only works here. Put the page online first, then share.'):null,
+      input,
+      h('div',{class:'rowb',style:'margin-top:8px'},
+        h('button',{type:'button',class:'btn',id:'copy-link',onclick:async()=>toast(await copyText(url,input)?'Link copied. Paste it in a message.':'Press and hold the link to copy it.')},'Copy link'),
+        navigator.share?h('button',{type:'button',class:'btn red',onclick:()=>navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{})},'Send it…'):null));
+    panel.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'});
+    if(navigator.share)navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{});
+  }
+  return h('div',{class:'paper'},
+    h('div',{class:'title'},h('h1',null,'The Christmas Cheat Sheet'),mine.stickers.includes('tree')?doodle('tree'):null),
+    h('p',{class:'lede'},'Fill this in so your people know exactly what to get you. It saves on this phone as you type.'),
+    h('div',{class:'name'},h('label',{class:'f',for:'name'},'This sheet belongs to'),
+      h('input',{type:'text',id:'name',value:mine.name,maxlength:40,placeholder:'Your name',autocomplete:'given-name',autocapitalize:'words',oninput:e=>{mine.name=e.target.value;save()}})),
+    h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
+      h('div',{class:'sizes'},SIZES.map(([k,l,ph])=>h('div',null,h('label',{class:'f',for:'size-'+k},l),
+        h('input',{type:'text',id:'size-'+k,value:mine.sizes[k],maxlength:24,placeholder:ph,autocomplete:'off',oninput:e=>{mine.sizes[k]=e.target.value;save()}}))))),
+    SECTIONS.map(listEditor),
+    h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,h('label',{for:'notes'},'Extra notes'))),
+      h('textarea',{id:'notes',maxlength:1000,style:'margin-top:8px',placeholder:'Anything else worth knowing: allergies, colors, “please no more socks”…',oninput:e=>{mine.notes=e.target.value;save()}},mine.notes)),
+    doodlePad(),
+    panel,
+    h('div',{class:'more'},
+      h('button',{type:'button',class:'btn small quiet',id:'load-example',onclick:()=>{if(isEmpty(mine)||confirm('Replace what you’ve written with the example?')){const id=mine.id;mine=example();mine.id=id;save();flush();render()}}},'Load an example'),
+      h('button',{type:'button',class:'btn small quiet',onclick:()=>{if(!isEmpty(mine)&&confirm('Erase your whole sheet and start over?')){const id=mine.id;mine=blank();mine.id=id;save();flush();render()}}},'Start over')),
+    h('div',{class:'actions'},
+      h('button',{type:'button',class:'btn red',id:'share-btn',onclick:share},'Share my sheet'),
+      h('button',{type:'button',class:'btn',onclick:()=>{flush();location.hash='#preview'}},'Preview'),
+      h('button',{type:'button',class:'btn',onclick:()=>printSheet(mine)},'Print'),
+      h('span',{class:'saved',id:'saved','aria-live':'polite'},mine.t?'Saved ✓':'')));
+}
+
+function example(){
+  const s=blank(),I=(t,p,u)=>({id:rid(4),t,p:p||0,u:u||''});
+  s.name='Sam';s.t=Date.now();
+  s.sizes={shirt:'XL',coat:'2XL',pants:'36 × 32',shoes:'11½'};
+  s.lists.need=[I('Shelves or storage bins for the garage',2),I('Compressed air dusters',1),I('Frames for two posters (18 × 24)',2)];
+  s.lists.love=[I('A LEGO set, the bigger the better',3,'https://www.lego.com/'),I('3D printer filament (PETG, any color)',2),I('Zip-up hoodie in dark teal or purple',2),I('Display case for die-cast cars',2)];
+  s.lists.nope=[I('Mugs (I own fourteen)'),I('Scented candles'),I('Novelty socks')];
+  s.lists.treats=[I('Kit Kat',1),I('Lindor truffles',1),I('Fruit gummies',1),I('Anything zero sugar',1),I('One Hot Wheels car',1)];
+  s.lists.shops=[I('The LEGO Store'),I('Micro Center'),I('REI',0,'https://www.rei.com/'),I('The used bookshop downtown')];
+  s.lists.cards=[I('LEGO'),I('Amazon'),I('Starbucks')];
+  s.notes='One good thing beats five small ones. And honestly, a day out together counts.';
+  return s;
+}
+
+/* ---------- the finished sheet, as other people see it ---------- */
+function card(s,opt){
+  const mineHere=claims[s.id]||{};
+  const el=h('article',{class:'card'});
+  el.append(h('div',{class:'title'},h('h1',null,who(s)+'’s',h('br'),'Christmas Cheat Sheet'),s.stickers.includes('tree')?doodle('tree'):null));
+  const sizes=SIZES.filter(([k])=>s.sizes[k].trim());
+  if(sizes.length)el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
+    h('dl',{class:'sizes-v'},sizes.map(([k,l])=>h('div',null,h('dt',null,l+':'),h('dd',null,s.sizes[k].trim()))))));
+  const cols=h('div',{class:'cols'});el.append(cols);
+  let hidden=0;
+  for(const sec of SECTIONS){
+    const items=s.lists[sec.k];if(!items.length)continue;
+    const meta=i=>[i.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[i.p]},'$'.repeat(i.p)):null,
+      i.u?(opt.print?null:h('a',{class:'lk',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗')):null];
+    let body;
+    if(sec.claim&&!opt.print){
+      const shown=items.filter(i=>!(opt.claims&&prefs.hide&&mineHere[i.id]));hidden+=items.length-shown.length;
+      body=shown.length?h('ul',{class:'rows'},shown.map(i=>{
+        const got=opt.claims&&!!mineHere[i.id];
+        return h('li',{class:got?'got':''},h('div',null,h('span',{class:'it'},i.t),meta(i)),
+          opt.claims?h('button',{type:'button',class:'btn claim',id:'claim-'+i.id,'aria-pressed':String(got),'aria-label':(got?'You’re getting ':'I’m getting ')+i.t,onclick:e=>opt.onClaim(i,e.currentTarget)},got?'✓ I’m getting this':'I’m getting this'):null);
+      })):h('p',{class:'empty'},'Everything here is marked as yours to get.');
+    }else if(sec.claim){
+      body=h('ul',{class:'rows'},items.map(i=>h('li',null,h('div',null,h('span',{class:'it'},i.t),meta(i)))));
+    }else body=h('ul',{class:'tags'},items.map(i=>h('li',null,i.t,meta(i))));
+    cols.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,sec.title),sec.dd&&s.stickers.includes(sec.dd)?doodle(sec.dd):null),body));
+  }
+  if(s.notes.trim())cols.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Extra notes')),h('p',{class:'notes-v'},s.notes.trim())));
+  if(s.doodle.length)el.append(art(s.doodle,'art','A doodle by '+who(s)));
+  if(isEmpty(s))el.append(h('p',{class:'empty'},'Nothing written on this sheet yet.'));
+  el.dataset.hidden=hidden;
+  return el;
+}
+
+function printSheet(s){
+  const root=$('#print-root');
+  fill(root,card(s,{print:true}));
+  root.style.cssText='display:block;position:absolute;left:-9999px;top:0;width:700px;font-size:16px';
+  const tall=root.scrollHeight;root.style.cssText='';
+  root.firstChild.style.zoom=tall>930?Math.max(.55,930/tall):'';
+  window.print();
+}
+
+function viewPreview(){
+  return h('div',{class:'paper'},
+    h('p',{class:'note'},'This is your own sheet, the way other people see it. What they mark as theirs to get never shows up here, so the surprise is safe.'),
+    card(mine,{claims:false}),
+    h('div',{class:'more'},
+      h('button',{type:'button',class:'btn',onclick:()=>{location.hash=''}},'Back to editing'),
+      h('button',{type:'button',class:'btn',onclick:()=>printSheet(mine)},'Print')));
+}
+function viewBad(){
+  return h('div',{class:'paper'},
+    h('div',{class:'title'},h('h1',null,'That link didn’t open'),doodle('cat')),
+    h('p',null,'It may have been cut short when it was copied. Ask them to send it again.'),
+    h('div',{class:'more'},h('button',{type:'button',class:'btn',onclick:()=>{location.hash=''}},'Make my own sheet')));
+}
+
+/* ---------- family: everyone's sheets, and my shopping list ---------- */
+const myClaims=()=>{const out=[];for(const s of family.values()){const c=claims[s.id]||{};for(const i of allItems(s))if(c[i.id])out.push({s,i,c:c[i.id]})}return out};
+function addLinks(text){
+  let added=0,bad=0;
+  for(const m of String(text).matchAll(/#s=([A-Za-z0-9_-]+)/g)){
+    try{const s=decode(m[1]);if(s.id===mine.id)continue;const old=family.get(s.id);if(!old||s.t>=old.t)family.set(s.id,s);added++}catch(e){bad++}
+  }
+  if(added)saveFamily();
+  return{added,bad};
+}
+function pasteBox(){
+  const ta=h('textarea',{id:'paste',placeholder:'Paste one link, or several at once',style:'margin-top:6px'});
+  return h('form',{onsubmit:e=>{e.preventDefault();const r=addLinks(ta.value);
+      if(r.added){toast(r.added===1?'Added 1 sheet.':'Added '+r.added+' sheets.');render()}
+      else toast(r.bad?'Those links didn’t open. They may have been cut short.':'No cheat sheet links found in that.')}},
+    h('label',{class:'f',for:'paste'},'Links people have sent you'),ta,
+    h('div',{class:'rowb',style:'margin-top:8px'},h('button',{type:'submit',class:'btn'},'Add these sheets')));
+}
+function viewFamily(){
+  const wrap=h('div',{class:'paper'}),ids=[...family.keys()];
+  if(!ids.length){
+    wrap.append(h('div',{class:'title'},h('h1',null,'Family sheets'),doodle('gift')),
+      h('p',null,'When someone sends you their cheat sheet, open the link and it lands here on its own. You can also paste links below.'),
+      pasteBox());
+    return wrap;
+  }
+  if(prefs.tab!=='list'&&!family.has(prefs.tab))prefs.tab=ids[0];
+  const tabs=h('div',{class:'tabs',role:'tablist','aria-label':'Sheets',onkeydown:e=>{
+    if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+    const all=[...ids,'list'],n=(all.indexOf(prefs.tab)+(e.key==='ArrowRight'?1:all.length-1))%all.length;
+    prefs.tab=all[n];savePrefs();draw('tab-'+all[n]);e.preventDefault()}});
+  const panel=h('div',{role:'tabpanel',id:'panel'});
+  wrap.append(tabs,panel,h('details',null,h('summary',null,'Add more sheets'),pasteBox()));
+  function draw(focusId){
+    const n=myClaims().length;
+    const tab=(id,text)=>h('button',{type:'button',role:'tab',id:'tab-'+id,'aria-selected':String(prefs.tab===id),'aria-controls':'panel',tabindex:prefs.tab===id?0:-1,
+      onclick:()=>{prefs.tab=id;savePrefs();ui.note='';draw('tab-'+id)}},text);
+    fill(tabs,...ids.map(id=>tab(id,who(family.get(id)))),tab('list','My shopping list'+(n?' ('+n+')':'')));
+    panel.setAttribute('aria-labelledby','tab-'+prefs.tab);
+    if(prefs.tab==='list')fill(panel,shopping(draw));
+    else{
+      const s=family.get(prefs.tab);
+      const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw)}),hid=+c.dataset.hidden;
+      fill(panel,
+        ui.note?h('p',{class:'note'},ui.note==='new'?'Saved to Family on this phone. Open other people’s links and their sheets show up here too.':who(s)+' sent a newer sheet. What you marked is still marked.'):null,
+        h('div',{class:'tools'},
+          h('label',{class:'check'},h('input',{type:'checkbox',id:'hide',checked:prefs.hide,onchange:e=>{prefs.hide=e.target.checked;savePrefs();draw('hide')}}),'Hide what I’m getting'+(hid?' ('+hid+' hidden)':'')),
+          h('button',{type:'button',class:'btn small',onclick:()=>printSheet(s)},'Print')),
+        c,
+        h('p',{class:'hint',style:'margin-top:16px'},'Marking something is kept on this phone only. '+who(s)+' never sees it, and neither do other gift-givers, so tell them what you’re covering.'),
+        h('div',{class:'more'},
+          h('button',{type:'button',class:'btn small quiet',onclick:()=>{
+            if(!isEmpty(mine)&&!confirm('Replace the sheet you started on this phone with this one?'))return;
+            mine=s;family.delete(s.id);delete claims[s.id];saveFamily();store.set(LS.claims,claims);flush();location.hash='';render()}},'This is my own sheet: edit it here'),
+          h('button',{type:'button',class:'btn small quiet',onclick:()=>{
+            if(!confirm('Take '+who(s)+'’s sheet off this phone? What you marked on it is forgotten too.'))return;
+            family.delete(s.id);delete claims[s.id];saveFamily();store.set(LS.claims,claims);render()}},'Remove this sheet')));
+    }
+    if(focusId){const f=document.getElementById(focusId);if(f)f.focus()}
+  }
+  draw();return wrap;
+}
+function toggleClaim(s,i,btn,draw){
+  const c=claims[s.id]||(claims[s.id]={});
+  if(c[i.id]){delete c[i.id];toast('Unmarked.')}
+  else{
+    c[i.id]={b:0,at:Date.now()};confetti(btn);
+    toast('Marked. Only this phone knows.',{label:'Tell the other gift-givers',fn:()=>tellOthers(s,i)});
+  }
+  store.set(LS.claims,claims);
+  draw(prefs.hide&&c[i.id]?'hide':'claim-'+i.id);
+}
+async function tellOthers(s,i){
+  const text='I’m getting “'+i.t+'” for '+who(s)+' 🎁 (shh, don’t tell '+who(s)+')';
+  if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
+  toast(await copyText(text)?'Copied. Paste it in a chat that doesn’t include '+who(s)+'.':text);
+}
+function shopping(draw){
+  const all=myClaims(),el=h('div',null,h('div',{class:'title'},h('h1',null,'My shopping list'),doodle('gift')));
+  if(!all.length){el.append(h('p',{class:'empty'},'Nothing yet. Tap “I’m getting this” on someone’s sheet and it lands here.'));return el}
+  const left=all.filter(x=>!x.c.b).length;
+  el.append(h('p',{class:'lede'},left?left+' still to buy, '+(all.length-left)+' bought.':'All '+all.length+' bought. Well done.'));
+  for(const s of family.values()){
+    const rows=all.filter(x=>x.s===s);if(!rows.length)continue;
+    el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'For '+who(s))),
+      h('ul',{class:'rows'},rows.map(({i,c})=>h('li',{class:c.b?'got':''},
+        h('label',{class:'check'},h('input',{type:'checkbox',id:'b-'+i.id,checked:!!c.b,'aria-label':'Bought '+i.t,onchange:e=>{c.b=e.target.checked?1:0;store.set(LS.claims,claims);draw('b-'+i.id)}}),
+          h('span',null,h('span',{class:'it'},i.t),i.p?h('span',{class:'price'},'$'.repeat(i.p)):null)),
+        i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null)))));
+  }
+  return el;
+}
+
+/* ---------- snow and confetti ---------- */
+const snow=(()=>{
+  const cv=$('#snow'),cx=cv.getContext('2d');let W=0,H=0,flakes=[],raf=0;
+  const size=()=>{const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0)};
+  const tick=()=>{
+    cx.clearRect(0,0,W,H);
+    for(const f of flakes){
+      f.y+=f.v;f.a+=.012;f.x+=Math.sin(f.a)*f.w;if(f.y>H+6){f.y=-6;f.x=Math.random()*W}
+      cx.beginPath();cx.arc(f.x,f.y,f.r,0,6.3);cx.fillStyle='rgba(255,255,255,.9)';cx.fill();cx.strokeStyle='rgba(35,39,51,.3)';cx.lineWidth=.8;cx.stroke();
+    }
+    raf=requestAnimationFrame(tick);
+  };
+  const stop=()=>{cancelAnimationFrame(raf);raf=0;cx.clearRect(0,0,W,H)};
+  const start=()=>{
+    stop();if(!prefs.snow||still()||document.hidden)return;
+    size();flakes=Array.from({length:Math.round(Math.min(36,W/14))},()=>({x:Math.random()*W,y:Math.random()*H,r:1.2+Math.random()*2.2,v:.25+Math.random()*.55,a:Math.random()*6.3,w:.15+Math.random()*.3}));
+    tick();
+  };
+  addEventListener('resize',()=>{if(raf)size()});
+  document.addEventListener('visibilitychange',start);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',start);
+  return{start};
+})();
+function confetti(from){
+  if(still())return;
+  const r=from.getBoundingClientRect(),cv=h('canvas',{id:'fx','aria-hidden':'true'});document.body.append(cv);
+  const d=Math.min(devicePixelRatio||1,2),cx=cv.getContext('2d');cv.width=innerWidth*d;cv.height=innerHeight*d;cx.scale(d,d);
+  const cols=['#b3261e','#1f5c3a','#c9981f','#232733','#ffffff'];
+  const bits=Array.from({length:34},()=>{const a=-Math.PI/2+(Math.random()-.5)*2.2,v=3+Math.random()*5;return{x:r.left+r.width/2,y:r.top+r.height/2,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:3+Math.random()*4,c:cols[Math.random()*cols.length|0],t:Math.random()*6}});
+  const t0=performance.now();
+  (function step(now){
+    const k=(now-t0)/1000;cx.clearRect(0,0,innerWidth,innerHeight);
+    if(k>1){cv.remove();return}
+    for(const b of bits){b.x+=b.vx;b.y+=b.vy;b.vy+=.28;b.t+=.2;cx.save();cx.globalAlpha=1-k;cx.translate(b.x,b.y);cx.rotate(b.t);cx.fillStyle=b.c;cx.fillRect(-b.s/2,-b.s/3,b.s,b.s*.66);cx.restore()}
+    requestAnimationFrame(step);
+  })(t0);
+}
+
+/* ---------- which page ---------- */
+function render(){
+  const v=ui.view;
+  $('#nav-edit').toggleAttribute('aria-current',false);$('#nav-family').toggleAttribute('aria-current',false);
+  (v==='family'?$('#nav-family'):v==='bad'?null:$('#nav-edit'))?.setAttribute('aria-current','page');
+  fill($('#main'),v==='edit'?viewEdit():v==='preview'?viewPreview():v==='bad'?viewBad():viewFamily());
+  document.title=v==='family'&&family.has(prefs.tab)?who(family.get(prefs.tab))+'’s Christmas Cheat Sheet':'The Christmas Cheat Sheet';
+}
+function route(){
+  const m=/^#s=([A-Za-z0-9_-]+)/.exec(location.hash);
+  ui.note='';
+  if(m){
+    let s=null;try{s=decode(m[1])}catch(e){}
+    if(!s)ui.view='bad';
+    else if(s.id===mine.id){ui.view='preview';history.replaceState(null,'','#preview')}
+    else{
+      const old=family.get(s.id);
+      if(!old||s.t>=old.t){family.set(s.id,s);saveFamily();ui.note=old?(s.t>old.t?'newer':''):'new'}
+      ui.view='family';prefs.tab=s.id;savePrefs();history.replaceState(null,'','#family');
+    }
+  }else ui.view=location.hash==='#family'?'family':location.hash==='#preview'?'preview':'edit';
+  render();scrollTo(0,0);
+}
+$('#nav-edit').addEventListener('click',()=>{if(location.hash&&location.hash!=='#')location.hash='';else{ui.view='edit';render()}});
+$('#nav-family').addEventListener('click',()=>{if(location.hash!=='#family')location.hash='#family';else{ui.view='family';render()}});
+const snowBtn=$('#snow-btn');
+const snowLabel=()=>{snowBtn.textContent='Snow: '+(prefs.snow?'on':'off');snowBtn.setAttribute('aria-pressed',String(prefs.snow))};
+snowBtn.addEventListener('click',()=>{prefs.snow=!prefs.snow;savePrefs();snowLabel();snow.start()});
+addEventListener('hashchange',route);
+addEventListener('pagehide',flush);
+snowLabel();route();snow.start();
+if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
