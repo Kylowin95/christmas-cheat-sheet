@@ -1,6 +1,6 @@
 /* Keeps a copy of the page (and its handwriting fonts) so the cheat sheet opens with no signal.
    Optional: index.html works without this file, it just needs a connection to load. */
-const CACHE = 'cheat-sheet-v2';
+const CACHE = 'cheat-sheet-v3';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.add('./')).then(() => self.skipWaiting()));
