@@ -1077,7 +1077,8 @@ function render(){
   const v=ui.view;
   $('#nav-edit').toggleAttribute('aria-current',false);$('#nav-family').toggleAttribute('aria-current',false);
   (v==='family'?$('#nav-family'):v==='bad'?null:$('#nav-edit'))?.setAttribute('aria-current','page');
-  fill($('#main'),v==='edit'?viewEdit():v==='preview'?viewPreview():v==='bad'?viewBad():viewFamily());
+  /* a phone that has joined a family but not yet said who it is is asked that first, on either tab */
+  fill($('#main'),v==='edit'&&fam&&!fam.asked?viewWho():v==='edit'?viewEdit():v==='preview'?viewPreview():v==='bad'?viewBad():viewFamily());
   keepCode();
   document.title=v==='family'&&family.has(prefs.tab)?who(family.get(prefs.tab))+'’s Christmas Cheat Sheet':'The Christmas Cheat Sheet';
 }
