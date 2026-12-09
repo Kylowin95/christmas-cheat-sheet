@@ -289,7 +289,7 @@ function noteKids(t){
   const out=[];let k=0;
   for(const m of t.matchAll(/https?:\/\/[^\s<>"]+/g)){
     const raw=m[0].replace(/[.,;:!?)]+$/,''),u=cleanUrl(raw);if(!u)continue;
-    out.push(t.slice(k,m.index),h('a',{href:u,target:'_blank',rel:'noopener noreferrer'},new URL(u).hostname.replace(/^www\./,'')+' ↗'));k=m.index+raw.length;
+    out.push(t.slice(k,m.index),h('a',{href:u,target:'_blank',rel:'noopener noreferrer'},new URL(u).hostname.replace(/^www\./,'')+' ↗︎'));k=m.index+raw.length;
   }
   out.push(t.slice(k));return out;
 }
@@ -640,7 +640,7 @@ function listEditor(sec){
   const wrap=h('section',{class:'sec'});
   let open=null;
   const list=()=>mine.lists[sec.k];
-  const label=it=>[it.t,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗'):null];
+  const label=it=>[it.t,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗︎'):null];
   function draw(focusId){
     const it=list().find(i=>i.id===open);
     fill(wrap,
@@ -787,7 +787,7 @@ function card(s,opt){
   const mineHere=claims[s.id]||{};
   const el=h('article',{class:'card'});
   el.append(h('div',{class:'title'},h('h1',null,who(s)+'’s',h('br'),'Christmas Cheat Sheet'),s.stickers.includes('tree')?doodle('tree'):null));
-  if(s.by)el.append(h('p',{class:'note',id:opt.claims?'buy-by':null},buyBy(s,opt.claims)));
+  if(s.by)el.append(h('p',{class:'note',id:opt.claims?'buy-by':null},buyBy(s,opt.claims),h('span',{class:'nt'},'Things take time to ship.')));
   const sizes=SIZES.filter(([k])=>s.sizes[k].trim());
   if(sizes.length)el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
     h('dl',{class:'sizes-v'},sizes.map(([k,l])=>h('div',null,h('dt',null,l+':'),h('dd',null,s.sizes[k].trim()))))));
@@ -797,8 +797,8 @@ function card(s,opt){
     const items=s.lists[sec.k];if(!items.length)continue;
     const meta=i=>[i.q>1?h('span',{class:'qty','aria-label':i.q+' of these'},'× '+i.q):null,
       i.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[i.p]},'$'.repeat(i.p)):null,
-      i.u?(opt.print?null:h('a',{class:'lk',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗')):null,
-      i.b?(opt.print?null:h('a',{class:'lk',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗')):null,
+      i.u?(opt.print?null:h('a',{class:'lk',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗︎')):null,
+      i.b?(opt.print?null:h('a',{class:'lk',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗︎')):null,
       i.n?h('span',{class:'nt'},noteKids(i.n)):null];
     let body;
     const pic=i=>{const src=!opt.print&&(photos[s.id]||{})[i.id];
@@ -1027,8 +1027,8 @@ function shopping(draw){
           h('label',{for:'c-'+i.id,'aria-label':'Cost of '+i.t+' in dollars'},'$'),
           h('input',{type:'number',class:'num',id:'c-'+i.id,min:0,step:'any',inputmode:'decimal',value:c.$!=null?c.$:'',placeholder:guess({s,i,c})||'cost',
             onchange:e=>{const v=e.target.value.trim();if(v===''||isNaN(+v))delete c.$;else c.$=Math.max(0,+v);store.set(LS.claims,claims);draw('c-'+i.id)}}),
-          i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null,
-          i.b?h('a',{class:'btn small quiet',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗'):null)))):
+          i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗︎'):null,
+          i.b?h('a',{class:'btn small quiet',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗︎'):null)))):
         h('p',{class:'empty'},'Nothing marked for '+who(s)+' yet.')));
   }
   return el;
