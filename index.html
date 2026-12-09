@@ -183,6 +183,43 @@ details.again summary{font-size:1rem;color:var(--soft)}
   .card .cols{columns:2;column-gap:28px}
   .rows li{padding:3px 0}
 }
+/* the home-screen card: why, then the steps drawn, with an arrow at the browser's own bar */
+.hs-shade{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,24,17,.72);overflow:auto}
+.hs-shade.down{align-items:flex-start;bottom:92px}
+.hs-shade.up{top:92px}
+.hs-card{width:100%;max-width:460px;max-height:100%;overflow:auto;background:var(--paper);padding:20px 18px;border-radius:6px;box-shadow:0 16px 34px rgba(0,0,0,.45);outline:none}
+.hs-card h2{font-size:2rem;margin-bottom:6px}
+.hs-card p{margin:6px 0}
+.hs-card ol{margin:6px 0 2px;padding-left:24px}
+.hs-card li{margin-bottom:12px}
+.hs-card li::marker{color:var(--red);font-weight:700}
+.hs-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.ph{display:block;max-width:300px;margin:8px 0 2px;overflow:hidden;background:#fff;border:2px solid var(--ink);border-radius:14px;font:15px/1.3 -apple-system,system-ui,sans-serif;color:#222;pointer-events:none;user-select:none;-webkit-user-select:none}
+.ph svg{width:22px;height:22px;display:block;flex:none}
+.ph-bar{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#f1efe8}
+.ph-url{flex:1;min-width:0;padding:9px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;background:#fff;border:1px solid #ccc;border-radius:999px;font-size:13px;color:#555}
+.ph-ico{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px}
+.ph-hit{color:var(--red);font-weight:700;outline:2.5px solid var(--red);outline-offset:2px;border-radius:9px}
+.ph-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px}
+.ph-row+.ph-row{border-top:1px solid #ddd}
+.ph-row.dim{opacity:.45}
+.ph-row.hit{color:var(--red);font-weight:700;box-shadow:inset 0 0 0 2.5px var(--red);border-radius:12px}
+.ph-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;font-size:14px;color:#555}
+.ph-head b{color:#222}
+.ph-app{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid #ddd}
+.ph-app img{width:44px;height:44px;border-radius:10px}
+.ph-home{display:inline-flex;flex-direction:column;align-items:center;gap:6px;padding:14px 24px;font-size:12.5px}
+.ph-home img{width:60px;height:60px;border-radius:14px}
+.ph:has(.ph-home){width:fit-content;background:#2b4a3a;color:#fff;border-color:#2b4a3a}
+.hs-arrow{position:fixed;left:0;right:0;z-index:51;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:92px;padding:0 16px;pointer-events:none;background:#0d1f16;color:#fff;font-size:1.1rem;text-align:center}
+.hs-arrow.down{bottom:0}
+.hs-arrow.up{top:0;align-items:flex-end}
+.hs-arrow i{width:22px;height:22px;border-right:4px solid #e2b53e;border-bottom:4px solid #e2b53e;border-radius:2px}
+.hs-arrow.down i{transform:rotate(45deg);animation:hs-down 1.1s ease-in-out infinite}
+.hs-arrow.up i{margin-right:14px;transform:rotate(-135deg);animation:hs-up 1.1s ease-in-out infinite}
+@keyframes hs-down{50%{translate:0 7px}}
+@keyframes hs-up{50%{translate:0 -7px}}
+@media (prefers-reduced-motion:reduce){.hs-arrow i{animation:none}}
 </style>
 </head>
 <body>
@@ -589,7 +626,7 @@ function viewWho(){
     try{
       await rpc('take_sheet',{sid:p.id});
       const rows=await api('GET','/rest/v1/sheets?id=eq.'+p.id+'&select=data'),s=unpack(rows[0].data);
-      s.id=p.id;mine=s;store.set(LS.mine,pack(mine));fam.asked=true;fam.mine=p.id;saveFam();
+      s.id=p.id;mine=s;store.set(LS.mine,pack(mine));fam.asked=true;fam.mine=p.id;saveFam();maybeHome(true);
       await sync().catch(()=>{});render();
     }catch(e){fail()}
   }
@@ -607,7 +644,7 @@ function viewWho(){
           await api('PATCH','/rest/v1/members?family_id=eq.'+fam.id+'&uid=eq.'+sess.uid,{name:n});
           const fresh=isEmpty(mine);
           if(!mine.name.trim()){mine.name=n;mine.t=Date.now();flush()}
-          fam.asked=true;saveFam();await pushMine();await sync().catch(()=>{});
+          fam.asked=true;saveFam();await pushMine();await sync().catch(()=>{});maybeHome(true);
           if(fresh){location.hash='';if(ui.view==='edit')render();toast('You’re in. Fill in your sheet: it goes on the family list as you type.')}
           else render();
         }catch(x){fail()}
@@ -983,6 +1020,75 @@ function pushCard(){
       'Get a notification when someone adds new things to their list. Nobody is ever told what you’re getting.',
     h('div',{class:'rowb',style:'margin-top:8px'},denied?null:h('button',{type:'button',class:'btn red small',id:'push-on',onclick:turnOnPush},'Turn on notifications'),no));
 }
+/* ---------- put it on the home screen (Kyle, 2026-12-09): shown in a phone's browser right after joining, and again
+   on later visits (at most once a day) until the person says it's done. Safari can't see the home screen. ---------- */
+const isAndroid=/Android/.test(navigator.userAgent);
+const inSafari=isIOS&&!/CriOS|FxiOS|EdgiOS|GSA\/|FBAN|FBAV|Instagram|Line\//.test(navigator.userAgent);
+let installOffer=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installOffer=e});
+const svgI=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+const SHARE_I=svgI('<path d="M12 15V3.5"/><path d="M8 7l4-4 4 4"/><path d="M7 10.5H6a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1"/>');
+const PLUS_I=svgI('<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>');
+const DOTS_I=svgI('<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>');
+const VDOTS_I=svgI('<circle cx="12" cy="5.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none"/>');
+function pic(html){const s=h('span',{class:'ph','aria-hidden':'true'});s.innerHTML=html;return s}
+const APP_IMG='<img src="icon-180.png" alt="">';
+let hsOpen=null;
+function closeHome(later){
+  if(!hsOpen)return;hsOpen.remove();hsOpen=null;$('#main').inert=false;
+  if(later){prefs.homeLater=Date.now();savePrefs()}
+}
+function homeSteps(){
+  const host=location.host;
+  if(isIOS)return h('ol',null,
+    h('li',null,h('strong',null,'Press and hold the address bar'),' at the bottom of the screen, or tap the ',h('strong',null,'•••'),' beside it.',
+      pic('<span class="ph-bar"><span class="ph-url">'+host+'</span><span class="ph-ico ph-hit">'+DOTS_I+'</span></span>')),
+    h('li',null,h('strong',null,'Tap Share.'),pic('<span class="ph-row dim"><span>Copy</span></span><span class="ph-row hit"><span>Share</span>'+SHARE_I+'</span><span class="ph-row dim"><span>Add Bookmark</span></span>')),
+    h('li',null,h('strong',null,'Scroll down and tap Add to Home Screen.'),' If you don’t see it, tap ',h('strong',null,'More'),' first.',
+      pic('<span class="ph-row dim"><span>Add to Favorites</span></span><span class="ph-row dim"><span>Find on Page</span></span><span class="ph-row hit"><span>Add to Home Screen</span>'+PLUS_I+'</span>')),
+    h('li',null,h('strong',null,'Tap Add'),', at the top right.',pic('<span class="ph-head"><span>Cancel</span><b>Add to Home Screen</b><span class="ph-hit">Add</span></span><span class="ph-app">'+APP_IMG+'<span>Family Xmas</span></span>')),
+    h('li',null,h('strong',null,'Open Family Xmas from your Home Screen from now on.'),' Then tap ',h('strong',null,'Family'),' and turn on notifications.',
+      pic('<span class="ph-home">'+APP_IMG+'<span>Family Xmas</span></span>')));
+  return h('ol',null,
+    h('li',null,h('strong',null,'Tap the three dots'),' at the top right.',pic('<span class="ph-bar"><span class="ph-url">'+host+'</span><span class="ph-ico ph-hit">'+VDOTS_I+'</span></span>')),
+    h('li',null,h('strong',null,'Tap Add to Home screen'),', or ',h('strong',null,'Install app'),'.',pic('<span class="ph-row dim"><span>Share…</span></span><span class="ph-row hit"><span>Add to Home screen</span>'+PLUS_I+'</span><span class="ph-row dim"><span>Desktop site</span></span>')),
+    h('li',null,h('strong',null,'Tap Add'),', or ',h('strong',null,'Install'),'.'),
+    h('li',null,h('strong',null,'Open Family Xmas from your home screen from now on.'),' Then tap ',h('strong',null,'Family'),' and turn on notifications.',
+      pic('<span class="ph-home">'+APP_IMG+'<span>Family Xmas</span></span>')));
+}
+function homeCard(step){
+  const shade=h('div',{class:'hs-shade',role:'presentation'});
+  const done=h('button',{type:'button',class:'btn',onclick:()=>{prefs.homeDone=1;savePrefs();closeHome(false);toast('Open Family Xmas from your Home Screen from now on.')}},'It’s on my Home Screen');
+  const later=h('button',{type:'button',class:'btn quiet',onclick:()=>closeHome(true)},'Not now');
+  let card,arrow=null;
+  if(step==='why')card=h('div',{class:'hs-card',role:'dialog','aria-modal':'true','aria-labelledby':'hs-h',tabindex:-1},
+    h('h2',{id:'hs-h'},'Add this to your Home Screen'),
+    h('p',null,'It works best as an app on your Home Screen: one tap to open it, and it can tell you when someone adds new things to their list.'),
+    h('p',{class:'hint'},'It takes a minute, and you only do it once.'),
+    h('div',{class:'hs-acts'},h('button',{type:'button',class:'btn red',id:'hs-how',onclick:async()=>{
+      if(isAndroid&&installOffer){const o=installOffer;installOffer=null;try{o.prompt();const r=await o.userChoice;if(r&&r.outcome==='accepted'){prefs.homeDone=1;savePrefs();closeHome(false);toast('Open Family Xmas from your home screen from now on.');return}}catch(e){}}
+      closeHome(false);homeCard('how')}},isAndroid&&installOffer?'Install it':'Show me how'),later));
+  else if(isIOS&&!inSafari)card=h('div',{class:'hs-card',role:'dialog','aria-modal':'true','aria-labelledby':'hs-h',tabindex:-1},
+    h('h2',{id:'hs-h'},'Open this in Safari first'),
+    h('p',null,'Only Safari can put it on your Home Screen. Tap the link again and choose ',h('strong',null,'Open in Safari'),', or copy this page’s address into Safari.'),
+    h('div',{class:'hs-acts'},later));
+  else{
+    card=h('div',{class:'hs-card',role:'dialog','aria-modal':'true','aria-labelledby':'hs-h',tabindex:-1},
+      h('h2',{id:'hs-h'},'Here’s how'),homeSteps(),h('div',{class:'hs-acts'},done,later));
+    arrow=isIOS?h('div',{class:'hs-arrow down','aria-hidden':'true'},h('span',null,'The address bar is down here'),h('i')):h('div',{class:'hs-arrow up','aria-hidden':'true'},h('i'),h('span',null,'The three dots are up here'));
+    shade.classList.add(isIOS?'down':'up');
+  }
+  shade.append(card);
+  const box=h('div',{id:'hs'},shade,arrow);
+  document.body.append(box);hsOpen=box;$('#main').inert=true;card.focus({preventScroll:true});
+  box.addEventListener('keydown',e=>{if(e.key==='Escape')closeHome(true)});
+}
+/* soon: right after joining. Otherwise once a visit, at most once a day */
+function maybeHome(soon){
+  if(hsOpen||homeApp()||prefs.homeDone||!(isIOS||isAndroid))return;
+  if(!((fam&&fam.asked)||guests.length))return;
+  if(!soon&&prefs.homeLater&&Date.now()-prefs.homeLater<20*3600e3)return;
+  setTimeout(()=>{if(!hsOpen&&!typing())homeCard('why')},soon?900:1500);
+}
 function viewFamily(){
   if(fam&&!fam.asked)return viewWho();
   const wrap=h('div',{class:'paper'}),ids=[...family.keys()];
@@ -1233,6 +1339,7 @@ function route(){
       if(r==='bad'){ui.view='bad';render();return}
       if(r==='mine'){history.replaceState(null,'',location.pathname+location.search+'#preview');ui.view='preview';render();return}
       history.replaceState(null,'',location.pathname+location.search+'#family');render();scrollTo(0,0);
+      if(r==='guest')maybeHome(true);
     }).catch(()=>{ui.busy=false;render();toast('Couldn’t open that sheet. Check your connection and open the link again.')});
     return;
   }
@@ -1287,6 +1394,8 @@ function seenPush(){if(document.hidden)return;navigator.clearAppBadge?.().catch(
 document.addEventListener('visibilitychange',seenPush);seenPush();
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go==='family'&&location.hash!=='#family')location.hash='#family'});
 if(pushOn())keepPush(false).catch(()=>{});
+if(homeApp()&&!prefs.homeDone){prefs.homeDone=1;savePrefs()}
+maybeHome(false);
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
 })();
 </script>
