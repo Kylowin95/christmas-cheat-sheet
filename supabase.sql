@@ -112,6 +112,10 @@ create or replace function take_sheet(sid text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not in_sheet_family(sid) then raise exception 'not in this family'; end if;
+  -- a phone that already has its own sheet in this family stays that person
+  if exists (select 1 from sheet_owners o join sheets mine on mine.id = o.sheet_id join sheets want on want.family_id = mine.family_id
+             where o.uid = auth.uid() and want.id = sid and o.sheet_id <> sid) then
+    raise exception 'this phone already has its own sheet'; end if;
   insert into sheet_owners (sheet_id, uid) values (sid, auth.uid()) on conflict do nothing;
   delete from claims where sheet_id = sid and uid = auth.uid();
 end $$;

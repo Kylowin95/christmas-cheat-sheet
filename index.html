@@ -921,13 +921,14 @@ function viewFamily(){
       fill(panel,
         ui.note?h('p',{class:'note'},ui.note==='new'?'Saved to Family on this phone. Open other people’s links and their sheets show up here too.':who(s)+' sent a newer sheet. What you marked is still marked.'):null,
         h('div',{class:'tools'},
-          h('label',{class:'check'},h('input',{type:'checkbox',id:'hide',checked:prefs.hide,onchange:e=>{prefs.hide=e.target.checked;savePrefs();draw('hide')}}),'Hide what’s covered'+(hid?' ('+hid+' hidden)':'')),
+          h('label',{class:'check'},h('input',{type:'checkbox',id:'hide',checked:prefs.hide,onchange:e=>{prefs.hide=e.target.checked;savePrefs();draw('hide')}}),'Show only what’s still needed'+(hid?' ('+hid+' hidden)':'')),
           h('button',{type:'button',class:'btn small',onclick:()=>printSheet(s)},'Print')),
         c,
         h('p',{class:'hint',style:'margin-top:16px'},shared?'Everyone on the family list can see what’s covered, except '+who(s)+'. '+who(s)+' is never shown any of it.':
           'This sheet came as its own link, so marking it is kept on this phone only. '+who(s)+' never sees it, and neither do other gift-givers, so tell them what you’re covering.'),
         h('div',{class:'more'},
-          h('button',{type:'button',class:'btn small quiet',onclick:async()=>{
+          /* once a phone is someone on the family list it stays that person: no taking another sheet */
+          shared||(fam&&fam.mine)?null:h('button',{type:'button',class:'btn small quiet',onclick:async()=>{
             if(shared&&!confirm('You are '+who(s)+'? You’ll be able to change this sheet here, and you’ll no longer be shown what people are getting '+who(s)+'.'))return;
             if(!isEmpty(mine)&&!confirm('Replace the sheet you started on this phone with this one?'))return;
             if(shared){try{await rpc('take_sheet',{sid:s.id})}catch(e){toast('That didn’t go through. Check your connection and try again.');return}
