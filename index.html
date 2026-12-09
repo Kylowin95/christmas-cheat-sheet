@@ -327,7 +327,7 @@ const encode=s=>b64(lzw(new TextEncoder().encode(JSON.stringify(pack(s)))));
 const decode=str=>unpack(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(unlzw(unb64(str)))));
 
 /* ---------- what this phone remembers ---------- */
-const LS={mine:'xcs.mine.v1',family:'xcs.family.v1',claims:'xcs.claims.v1',prefs:'xcs.prefs.v1',sess:'xcs.sess.v1',fam:'xcs.fam.v1'};
+const LS={mine:'xcs.mine.v1',family:'xcs.family.v1',claims:'xcs.claims.v1',prefs:'xcs.prefs.v1',sess:'xcs.sess.v1',fam:'xcs.fam.v1',guests:'xcs.guests.v1'};
 const store={
   get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},
   set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
@@ -357,7 +357,12 @@ const others={};      /* sheet -> item -> [{name,share,bought}]: what other peop
 const photos={};      /* sheet -> item -> picture */
 const names={};       /* a phone's identity -> the name it goes by */
 const saveFam=()=>store.set(LS.fam,fam);
-const onList=id=>!!(fam&&fam.srv&&fam.srv.includes(id));
+/* sheets shared with this phone by their own live link (#g=), from outside its family: [{code,id}] */
+let guests=store.get(LS.guests);if(!Array.isArray(guests))guests=[];
+const saveGuests=()=>store.set(LS.guests,guests);
+const isGuestOf=id=>guests.some(g=>g.id===id);
+const onList=id=>!!(fam&&fam.srv&&fam.srv.includes(id))||isGuestOf(id);
+const inFamily=id=>!!(fam&&fam.srv&&fam.srv.includes(id));
 const famUrl=()=>location.origin+location.pathname+'#f='+fam.code;
 const listNames=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const mark=t=>{const el=document.getElementById('saved');if(el)el.textContent=t};
@@ -427,8 +432,8 @@ function sync(){
       api('GET','/rest/v1/sheet_owners?select=sheet_id,uid'),
       api('GET','/rest/v1/members?'+f+'&select=uid,name')]);
     const mineIds=new Set(owners.filter(o=>o.uid===sess.uid).map(o=>o.sheet_id));
-    for(const k in names)delete names[k];
     for(const m of members)names[m.uid]=m.name;
+    if(sheets.length)for(const m of await rpc('people',{sids:sheets.map(r=>r.id)}).catch(()=>[]))names[m.uid]=m.name;
     fam.who=sheets.map(r=>({id:r.id,name:r.name,mine:mineIds.has(r.id)}));
     if(!fam.asked){
       if(!sheets.length||sheets.some(r=>mineIds.has(r.id))||sheets.some(r=>r.id===mine.id))fam.asked=true;
@@ -448,18 +453,55 @@ function sync(){
         continue;
       }
       family.set(r.id,s);fam.srv.push(r.id);
-      const old=claims[r.id]||{},now={},oth={};
-      for(const c of rows)if(c.sheet_id===r.id){
-        if(c.uid===sess.uid)now[c.item_id]=Object.assign({at:Date.now()},old[c.item_id],{b:c.bought?1:0,sh:c.share?1:0,n:c.qty||1});
-        else(oth[c.item_id]||(oth[c.item_id]=[])).push({name:names[c.uid]||'Someone',share:c.share,bought:c.bought,qty:c.qty||1});
-      }
-      claims[r.id]=now;others[r.id]=oth;
+      takeMarks(r.id,rows);
     }
     saveFam();saveFamily();store.set(LS.claims,claims);
     const sig=JSON.stringify([fam.who,sheets.map(r=>r.data&&r.data[3]),rows,members]),changed=sig!==lastSig;
     lastSig=sig;return changed;
   })().finally(()=>{syncing=null});
   return syncing;
+}
+/* what this phone and everyone else has marked on one sheet, from the rows the server sent */
+function takeMarks(id,rows){
+  const old=claims[id]||{},now={},oth={};
+  for(const c of rows)if(c.sheet_id===id){
+    if(c.uid===sess.uid)now[c.item_id]=Object.assign({at:Date.now()},old[c.item_id],{b:c.bought?1:0,sh:c.share?1:0,n:c.qty||1});
+    else(oth[c.item_id]||(oth[c.item_id]=[])).push({name:names[c.uid]||'Someone',share:c.share,bought:c.bought,qty:c.qty||1});
+  }
+  claims[id]=now;others[id]=oth;
+}
+/* sheets shared with this phone by their live link. Resolves true when something on screen would change. */
+let gSyncing=null,gSig='';
+function syncGuests(){
+  if(!guests.length)return Promise.resolve(false);
+  if(!gSyncing)gSyncing=(async()=>{
+    const ids=guests.map(g=>g.id),inl='in.('+ids.join(',')+')';
+    const [sheets,rows,ppl]=await Promise.all([
+      api('GET','/rest/v1/sheets?id='+inl+'&select=id,name,data'),
+      api('GET','/rest/v1/claims?sheet_id='+inl+'&select=sheet_id,item_id,uid,share,bought,qty'),
+      rpc('people',{sids:ids})]);
+    for(const m of ppl)names[m.uid]=m.name;
+    const gone=ids.filter(id=>!sheets.some(r=>r.id===id));
+    if(gone.length){guests=guests.filter(g=>!gone.includes(g.id));saveGuests();for(const id of gone){family.delete(id);delete others[id]}}
+    for(const r of sheets){
+      let s;try{s=unpack(r.data)}catch(e){continue}
+      s.id=r.id;family.set(r.id,s);takeMarks(r.id,rows);
+    }
+    saveFamily();store.set(LS.claims,claims);
+    const sig=JSON.stringify([sheets.map(r=>r.data&&r.data[3]),rows,ppl]),changed=sig!==gSig;
+    gSig=sig;return changed;
+  })().finally(()=>{gSyncing=null});
+  return gSyncing;
+}
+/* open a sheet someone shared by its live link. Says what this phone is to it: 'mine', 'family', 'guest' or 'bad'. */
+async function openShared(code){
+  const sid=await rpc('join_sheet',{gcode:code,gname:(prefs.gname||mine.name||'').trim().slice(0,40)});
+  if(!sid)return'bad';
+  if(sid===mine.id||(fam&&fam.mine===sid))return'mine';
+  prefs.tab=sid;savePrefs();
+  if(inFamily(sid)||(fam&&fam.who&&fam.who.some(w=>w.id===sid))){await sync().catch(()=>{});return'family'}
+  if(!guests.some(g=>g.id===sid)){guests.push({code,id:sid});saveGuests()}
+  await syncGuests();return'guest';
 }
 async function loadPhotos(id){
   try{
@@ -724,23 +766,33 @@ function doodlePad(){
 const shareUrl=()=>location.origin+location.pathname+'#s='+encode(mine)+'&v=1';
 function viewEdit(){
   const panel=h('div',{class:'share',hidden:true,id:'share-panel'});
-  function share(){
+  /* on a family list the link is live: whoever opens it sees what's covered, by the family too, and can mark things */
+  const live=()=>!!(fam&&fam.asked&&fam.mine===mine.id);
+  if(live()&&!fam.gcode)rpc('guest_code',{sid:mine.id}).then(c=>{if(c){fam.gcode=c;saveFam()}}).catch(()=>{});
+  async function share(){
     if(isEmpty(mine)){toast('Your sheet is still empty. Add a few things first.');return}
     if(!mine.name.trim()){toast('Add your name first, so people know whose sheet it is.');$('#name').focus();return}
     flush();
-    const url=shareUrl(),title=who(mine)+'’s Christmas Cheat Sheet';
+    let ask=true;
+    if(live()&&!fam.gcode){
+      ask=false;
+      try{const c=await rpc('guest_code',{sid:mine.id});if(!c)throw 0;fam.gcode=c;saveFam()}
+      catch(e){toast('Couldn’t make your link just now. Check your connection and try again.');return}
+    }
+    if(live())pushMine();
+    const url=live()?location.origin+location.pathname+'#g='+fam.gcode:shareUrl(),title=who(mine)+'’s Christmas Cheat Sheet';
     const input=h('input',{type:'text',readonly:true,value:url,id:'share-link','aria-label':'Your link',onfocus:e=>e.target.select()});
     panel.hidden=false;
     fill(panel,
       h('h3',{style:'font-size:1.5rem'},'Your link is ready'),
-      h('p',{class:'hint'},'The link is the sheet. If you change your sheet later, send a fresh link: what people already marked stays marked.'),
+      h('p',{class:'hint'},live()?'Send it to anyone. It always shows your sheet as it is now. Whoever opens it sees what’s already covered, by your family too, and can mark what they’re getting, so nothing gets bought twice. You never see any of it. It doesn’t let them into the family list.':'The link is the sheet. If you change your sheet later, send a fresh link: what people already marked stays marked.'),
       location.protocol==='file:'?h('p',{class:'note warn'},'You opened this page as a file on this computer, so this link only works here. Put the page online first, then share.'):null,
       input,
       h('div',{class:'rowb',style:'margin-top:8px'},
         h('button',{type:'button',class:'btn',id:'copy-link',onclick:async()=>toast(await copyText(url,input)?'Link copied. Paste it in a message.':'Press and hold the link to copy it.')},'Copy link'),
         navigator.share?h('button',{type:'button',class:'btn red',onclick:()=>navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{})},'Send it…'):null));
     panel.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'});
-    if(navigator.share)navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{});
+    if(ask&&navigator.share)navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{});
   }
   return h('div',{class:'paper'},
     h('div',{class:'title'},h('h1',null,'The Christmas Cheat Sheet'),mine.stickers.includes('tree')?doodle('tree'):null),
@@ -927,11 +979,13 @@ function viewFamily(){
       const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw),onQty:(i,n,f)=>setQty(s,i,n,draw,f),onShare:shared?(i,v)=>setShare(s,i,v,draw):null}),hid=+c.dataset.hidden;
       fill(panel,
         ui.note?h('p',{class:'note'},ui.note==='new'?'Saved to Family on this phone. Open other people’s links and their sheets show up here too.':who(s)+' sent a newer sheet. What you marked is still marked.'):null,
+        inFamily(s.id)?null:isGuestOf(s.id)&&!(prefs.gname||mine.name).trim()?guestName():null,
         h('div',{class:'tools'},
           h('label',{class:'check'},h('input',{type:'checkbox',id:'hide',checked:prefs.hide,onchange:e=>{prefs.hide=e.target.checked;savePrefs();draw('hide')}}),'Show only what’s still needed'+(hid?' ('+hid+' hidden)':'')),
           h('button',{type:'button',class:'btn small',onclick:()=>printSheet(s)},'Print')),
         c,
-        h('p',{class:'hint',style:'margin-top:16px'},shared?'Everyone on the family list can see what’s covered, except '+who(s)+'. '+who(s)+' is never shown any of it.':
+        h('p',{class:'hint',style:'margin-top:16px'},inFamily(s.id)?'Everyone on the family list can see what’s covered, except '+who(s)+'. '+who(s)+' is never shown any of it.':
+          shared?'Everyone '+who(s)+' shared this sheet with can see what’s covered, and so can '+who(s)+'’s family. '+who(s)+' is never shown any of it.':
           'This sheet came as its own link, so marking it is kept on this phone only. '+who(s)+' never sees it, and neither do other gift-givers, so tell them what you’re covering.'),
         h('div',{class:'more'},
           /* once a phone is someone on the family list it stays that person: no taking another sheet */
@@ -949,6 +1003,16 @@ function viewFamily(){
     if(focusId){const f=document.getElementById(focusId);if(f)f.focus()}
   }
   draw();return wrap;
+}
+/* a guest's name, so the others can see who is getting what */
+function guestName(){
+  const inp=h('input',{type:'text',id:'guest-name',maxlength:40,placeholder:'Your name',autocomplete:'given-name',autocapitalize:'words'});
+  return h('form',{class:'note',id:'guest-name-box',onsubmit:async e=>{
+    e.preventDefault();const n=inp.value.trim();if(!n){inp.focus();return}
+    try{await Promise.all(guests.map(g=>rpc('join_sheet',{gcode:g.code,gname:n})));prefs.gname=n;savePrefs();await syncGuests().catch(()=>{});redraw();toast('Thanks, '+n+'.')}
+    catch(x){toast('That didn’t go through. Check your connection and try again.')}}},
+    h('label',{class:'f',for:'guest-name'},'Your name, so the others can see who’s getting what'),
+    h('div',{class:'add'},inp,h('button',{type:'submit',class:'btn'},'Save')));
 }
 const mineOn=(s,i)=>'/rest/v1/claims?sheet_id=eq.'+s.id+'&item_id=eq.'+i.id+'&uid=eq.'+sess.uid;
 async function toggleClaim(s,i,btn,draw){
@@ -971,8 +1035,8 @@ async function toggleClaim(s,i,btn,draw){
   }catch(e){
     if(was)c[i.id]=was;else delete c[i.id];
     store.set(LS.claims,claims);
-    toast('That didn’t reach the family list. Check your connection and try again.');
-    await sync().catch(()=>{});draw();
+    toast('That didn’t go through. Check your connection and try again.');
+    await Promise.all([sync(),syncGuests()]).catch(()=>{});draw();
   }
 }
 async function setShare(s,i,v,draw){
@@ -1098,7 +1162,7 @@ function keepCode(){
 }
 function typing(){const a=document.activeElement;return!!(a&&$('#main').contains(a)&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!['checkbox','radio','file'].includes(a.type)))}
 function redraw(){const y=scrollY;render();scrollTo(0,y)}
-function refresh(){if(fam&&!document.hidden)sync().then(ch=>{if(ch&&!typing())redraw()}).catch(()=>{})}
+function refresh(){if((fam||guests.length)&&!document.hidden)Promise.all([sync().catch(()=>false),syncGuests().catch(()=>false)]).then(([a,b])=>{if((a||b)&&!typing())redraw()})}
 function route(){
   /* a phone that has no family yet, opened from an address carrying one (a home-screen icon saved from the family list), joins it */
   const qf=/[?&]f=([a-z0-9]{12,24})/.exec(location.search);
@@ -1114,6 +1178,17 @@ function route(){
       history.replaceState(null,'','#family');
       return sync().then(()=>render());
     }).catch(()=>{ui.busy=false;render();toast('Couldn’t reach the family list. Check your connection and open the link again.')});
+    return;
+  }
+  const gm=/^#g=([a-z0-9]{12,24})/.exec(location.hash);
+  if(gm){
+    ui.view='family';ui.busy=true;render();
+    openShared(gm[1]).then(r=>{
+      ui.busy=false;
+      if(r==='bad'){ui.view='bad';render();return}
+      if(r==='mine'){history.replaceState(null,'',location.pathname+location.search+'#preview');ui.view='preview';render();return}
+      history.replaceState(null,'',location.pathname+location.search+'#family');render();scrollTo(0,0);
+    }).catch(()=>{ui.busy=false;render();toast('Couldn’t open that sheet. Check your connection and open the link again.')});
     return;
   }
   const ad=/^#add=([A-Za-z0-9_-]+)/.exec(location.hash);
@@ -1159,7 +1234,7 @@ snowBtn.addEventListener('click',()=>{prefs.snow=!prefs.snow;savePrefs();snowLab
 addEventListener('hashchange',route);
 addEventListener('pagehide',flush);
 snowLabel();route();snow.start();
-if(fam){refresh();if(fam.mine)loadPhotos(fam.mine)}
+if(fam||guests.length)refresh();if(fam&&fam.mine)loadPhotos(fam.mine);
 setInterval(()=>{if(ui.view==='family')refresh()},20000);
 document.addEventListener('visibilitychange',refresh);
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});

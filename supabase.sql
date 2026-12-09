@@ -170,3 +170,74 @@ create or replace function public.ping() returns int
 language sql security definer set search_path = public as
 $$ select 1 + 0 * (select count(*)::int from families) $$;
 grant execute on function public.ping() to anon, authenticated;
+
+-- Sharing one sheet beyond the family (Kyle, 2026-12-09): "Share my sheet" on a family list gives a live link to that
+-- one sheet. Whoever opens it is a guest of that sheet only: they see it and its marks, and may mark it. The family sees
+-- their marks. The sheet's owners never see any of it (claims_read keeps "not owns"). A guest never sees other sheets.
+alter table sheets add column if not exists guest_code text unique check (guest_code ~ '^[a-z0-9]{12,24}$');
+create table if not exists sheet_guests (
+  sheet_id text not null references sheets on delete cascade,
+  uid uuid not null,
+  name text not null default '' check (char_length(name) <= 40),
+  joined_at timestamptz not null default now(),
+  primary key (sheet_id, uid)
+);
+alter table sheet_guests enable row level security;
+
+create or replace function is_guest(sid text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from sheet_guests where sheet_id = sid and uid = auth.uid())
+$$;
+
+-- The owner's sharing code for their sheet, made the first time it is asked for.
+create or replace function guest_code(sid text) returns text
+language plpgsql security definer set search_path = public as $$
+declare c text;
+begin
+  if not owns(sid) then raise exception 'not your sheet'; end if;
+  select s.guest_code into c from sheets s where s.id = sid;
+  if c is null then
+    c := left(replace(gen_random_uuid()::text, '-', ''), 18);
+    update sheets set guest_code = c where id = sid;
+  end if;
+  return c;
+end $$;
+
+-- Open a shared sheet. Its owners and its family are not made guests; anyone else is, under the name they give.
+create or replace function join_sheet(gcode text, gname text) returns text
+language plpgsql security definer set search_path = public as $$
+declare sid text;
+begin
+  if auth.uid() is null then raise exception 'sign in first'; end if;
+  select s.id into sid from sheets s where s.guest_code = gcode;
+  if sid is null then return null; end if;
+  if not owns(sid) and not in_sheet_family(sid) then
+    insert into sheet_guests (sheet_id, uid, name) values (sid, auth.uid(), left(btrim(coalesce(gname, '')), 40))
+    on conflict (sheet_id, uid) do update
+      set name = case when excluded.name <> '' then excluded.name else sheet_guests.name end;
+  end if;
+  return sid;
+end $$;
+
+-- Names of the people who may mark these sheets (the family and the sheet's guests), for "Ann has this".
+create or replace function people(sids text[]) returns table (uid uuid, name text)
+language sql stable security definer set search_path = public as $$
+  select m.uid, m.name from members m join sheets s on s.family_id = m.family_id
+   where s.id = any(sids) and (is_member(s.family_id) or is_guest(s.id))
+  union
+  select g.uid, g.name from sheet_guests g
+   where g.sheet_id = any(sids) and (in_sheet_family(g.sheet_id) or is_guest(g.sheet_id))
+$$;
+
+drop policy if exists sheets_read on sheets;
+create policy sheets_read on sheets for select to authenticated using (is_member(family_id) or is_guest(id));
+drop policy if exists claims_read on claims;
+create policy claims_read on claims for select to authenticated using ((in_sheet_family(sheet_id) or is_guest(sheet_id)) and not owns(sheet_id));
+drop policy if exists claims_add on claims;
+create policy claims_add on claims for insert to authenticated with check (uid = auth.uid() and (in_sheet_family(sheet_id) or is_guest(sheet_id)) and not owns(sheet_id));
+drop policy if exists photos_read on photos;
+create policy photos_read on photos for select to authenticated using (in_sheet_family(sheet_id) or is_guest(sheet_id));
+
+revoke all on sheet_guests from anon, public, authenticated;
+revoke all on function is_guest(text), guest_code(text), join_sheet(text, text), people(text[]) from anon, public;
+grant execute on function is_guest(text), guest_code(text), join_sheet(text, text), people(text[]) to authenticated;
