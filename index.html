@@ -759,7 +759,7 @@ function viewEdit(){
     doodlePad(),
     panel,
     h('div',{class:'more'},
-      h('button',{type:'button',class:'btn small quiet',id:'load-example',onclick:()=>{if(isEmpty(mine)||confirm('Replace what you’ve written with the example?')){const id=mine.id;mine=example();mine.id=id;save();flush();render()}}},'Load an example'),
+      h('button',{type:'button',class:'btn small quiet',id:'show-example',onclick:()=>{flush();location.hash='#example'}},'Show an example'),
       h('button',{type:'button',class:'btn small quiet',onclick:()=>{if(!isEmpty(mine)&&confirm('Erase your whole sheet and start over?')){const id=mine.id;mine=blank();mine.id=id;save();flush();render()}}},'Start over')),
     h('div',{class:'actions'},
       h('button',{type:'button',class:'btn red',id:'share-btn',onclick:share},'Share my sheet'),
@@ -858,6 +858,13 @@ function viewPreview(){
     h('div',{class:'more'},
       h('button',{type:'button',class:'btn',onclick:()=>{location.hash=''}},'Back to editing'),
       h('button',{type:'button',class:'btn',onclick:()=>printSheet(mine)},'Print')));
+}
+/* a made-up sheet to look at; nothing of the person's own sheet changes */
+function viewExample(){
+  return h('div',{class:'paper'},
+    h('p',{class:'note'},'This is a made-up example, to give you ideas. Your own sheet hasn’t changed.'),
+    card(example(),{claims:false}),
+    h('div',{class:'more'},h('button',{type:'button',class:'btn',onclick:()=>{location.hash=''}},'Back to my sheet')));
 }
 function viewBad(){
   return h('div',{class:'paper'},
@@ -1079,7 +1086,7 @@ function render(){
   $('#nav-edit').toggleAttribute('aria-current',false);$('#nav-family').toggleAttribute('aria-current',false);
   (v==='family'?$('#nav-family'):v==='bad'?null:$('#nav-edit'))?.setAttribute('aria-current','page');
   /* a phone that has joined a family but not yet said who it is is asked that first, on either tab */
-  fill($('#main'),v==='edit'&&fam&&!fam.asked?viewWho():v==='edit'?viewEdit():v==='preview'?viewPreview():v==='bad'?viewBad():viewFamily());
+  fill($('#main'),v==='edit'&&fam&&!fam.asked?viewWho():v==='edit'?viewEdit():v==='preview'?viewPreview():v==='example'?viewExample():v==='bad'?viewBad():viewFamily());
   keepCode();
   document.title=v==='family'&&family.has(prefs.tab)?who(family.get(prefs.tab))+'’s Christmas Cheat Sheet':'The Christmas Cheat Sheet';
 }
@@ -1141,7 +1148,7 @@ function route(){
       if(!old||s.t>=old.t){family.set(s.id,s);saveFamily();ui.note=old?(s.t>old.t?'newer':''):'new'}
       ui.view='family';prefs.tab=s.id;savePrefs();history.replaceState(null,'','#family');
     }
-  }else ui.view=location.hash==='#family'?'family':location.hash==='#preview'?'preview':'edit';
+  }else ui.view=location.hash==='#family'?'family':location.hash==='#preview'?'preview':location.hash==='#example'?'example':'edit';
   render();scrollTo(0,0);
 }
 $('#nav-edit').addEventListener('click',()=>{if(location.hash&&location.hash!=='#')location.hash='';else{ui.view='edit';render()}});
