@@ -159,3 +159,10 @@ grant select, insert, delete, update (share, bought, qty) on claims to authentic
 grant select, insert, update, delete on photos to authenticated;
 revoke all on function is_member(uuid), owns(text), in_sheet_family(text), create_family(text, text, text), join_family(text), put_sheet(text, uuid, text, jsonb), take_sheet(text) from anon, public;
 grant execute on function is_member(uuid), owns(text), in_sheet_family(text), create_family(text, text, text), join_family(text), put_sheet(text, uuid, text, jsonb), take_sheet(text) to authenticated;
+
+-- A small question anyone may ask, so a daily check (.github/workflows/keep-awake.yml)
+-- can keep the free project from being paused. It reads one table and tells nothing.
+create or replace function public.ping() returns int
+language sql security definer set search_path = public as
+$$ select 1 + 0 * (select count(*)::int from families) $$;
+grant execute on function public.ping() to anon, authenticated;
