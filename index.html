@@ -60,7 +60,7 @@ h2{font-size:1.75rem;padding:0 14px 5px 2px;background:url("data:image/svg+xml,%
 .hint{color:var(--soft);font-size:.95rem}
 
 label.f, .f-l{display:block;font-size:1rem;color:var(--soft);margin-bottom:2px}
-input[type=text],input[type=url],textarea{width:100%;min-height:48px;padding:8px 12px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob);font-size:1.05rem}
+input[type=text],input[type=url],input[type=date],textarea{width:100%;min-height:48px;padding:8px 12px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob);font-size:1.05rem}
 textarea{min-height:96px;resize:vertical;border-radius:14px 22px 16px 24px}
 input::placeholder,textarea::placeholder{color:#767b88;opacity:1}
 .name{margin-top:6px}
@@ -149,6 +149,16 @@ label.btn:focus-within{outline:3px solid #1766c2;outline-offset:2px}
 .linkbox input{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem;border-radius:10px;margin-top:8px}
 .rows li>div{min-width:0}
 .empty{color:var(--soft);margin-top:10px}
+.qty{margin-left:6px;font-weight:700;white-space:nowrap}
+.nt{display:block;color:var(--soft);font-size:.98rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.nt a{white-space:nowrap}
+.rows li.many{flex-wrap:wrap}
+.cnt{display:flex;gap:6px;align-items:center;flex:none;margin-left:auto}
+.step{min-width:44px;min-height:44px;padding:0;font-size:1.3rem}
+.step[disabled]{opacity:.35;cursor:default}
+.editor textarea{min-height:64px}
+.buyby{margin-top:10px}
+.buyby input{max-width:15em}
 details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:1.1rem}
 
@@ -249,7 +259,7 @@ const MAX_POINTS=1200;
 const PEN='!'+Array.from({length:92},(_,i)=>String.fromCharCode(35+i)).filter(c=>c!=='\\').join('');  /* 92 marks, safe inside JSON */
 
 const rid=n=>{const a='abcdefghijkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint8Array(n));let s='';for(const b of r)s+=a[b%a.length];return s};
-const blank=()=>({id:rid(8),name:'',t:0,sizes:{shirt:'',coat:'',pants:'',shoes:''},lists:{need:[],love:[],nope:[],treats:[],shops:[],cards:[]},notes:'',doodle:[],stickers:STICKERS.slice()});
+const blank=()=>({id:rid(8),name:'',t:0,by:'',sizes:{shirt:'',coat:'',pants:'',shoes:''},lists:{need:[],love:[],nope:[],treats:[],shops:[],cards:[]},notes:'',doodle:[],stickers:STICKERS.slice()});
 const isEmpty=s=>!s.name.trim()&&!s.notes.trim()&&!s.doodle.length&&SIZES.every(([k])=>!s.sizes[k].trim())&&SECTIONS.every(x=>!s.lists[x.k].length);
 const allItems=s=>SECTIONS.flatMap(x=>s.lists[x.k]);
 const who=s=>s.name.trim()||'Someone';
@@ -259,12 +269,32 @@ function cleanUrl(u){
   if(!/^[a-z][a-z0-9+.-]*:/i.test(u))u='https://'+u;
   try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&x.hostname.includes('.')?x.href.slice(0,500):''}catch(e){return''}
 }
+/* an item: id, t what it is, u a link, p about how much, q how many, n a note for the buyer, b a backup link */
+const item=(id,t,x)=>Object.assign({id,t,u:'',p:0,q:1,n:'',b:''},x);
+const okDay=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&!isNaN(new Date(v+'T00:00'))?v:'';
+const dayOf=v=>{const[y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d)};
+function buyBy(s,count){
+  if(!s.by)return'';
+  let t='Please buy by '+dayOf(s.by).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+'.';
+  if(count){const n=new Date(),d=Math.round((dayOf(s.by)-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+    t+=d>1?' That’s '+d+' days away.':d===1?' That’s tomorrow.':d===0?' That’s today.':' That day has passed.'}
+  return t;
+}
+/* a note, with any web links in it made into links */
+function noteKids(t){
+  const out=[];let k=0;
+  for(const m of t.matchAll(/https?:\/\/[^\s<>"]+/g)){
+    const raw=m[0].replace(/[.,;:!?)]+$/,''),u=cleanUrl(raw);if(!u)continue;
+    out.push(t.slice(k,m.index),h('a',{href:u,target:'_blank',rel:'noopener noreferrer'},new URL(u).hostname.replace(/^www\./,'')+' ↗'));k=m.index+raw.length;
+  }
+  out.push(t.slice(k));return out;
+}
 const okStroke=s=>typeof s==='string'&&s.length>=2&&s.length%2===0&&s.length<=1200&&[...s].every(c=>PEN.includes(c));
 
 function pack(s){
   return [1,s.id,s.name,s.t,SIZES.map(([k])=>s.sizes[k]||''),
-    SECTIONS.map(x=>s.lists[x.k].map(i=>{const a=[i.id,i.t];if(i.u||i.p)a.push(i.u||'');if(i.p)a.push(i.p);return a})),
-    s.notes,s.doodle,s.stickers.map(x=>STICKERS.indexOf(x)).filter(x=>x>=0).join('')];
+    SECTIONS.map(x=>s.lists[x.k].map(i=>{const a=[i.id,i.t,i.u||'',i.p||0,i.q>1?i.q:0,i.n||'',i.b||''];while(a.length>2&&!a[a.length-1])a.pop();return a})),
+    s.notes,s.doodle,s.stickers.map(x=>STICKERS.indexOf(x)).filter(x=>x>=0).join('')].concat(s.by?[s.by]:[]);
 }
 function unpack(a){
   if(!Array.isArray(a)||a[0]!==1)throw new Error('version');
@@ -279,12 +309,14 @@ function unpack(a){
       if(!Array.isArray(r))continue;
       const t=S(r[1],120).trim(),iid=S(r[0],8).replace(/[^a-z0-9]/g,'');
       if(!t||!iid||seen.has(iid))continue;seen.add(iid);
-      s.lists[x.k].push({id:iid,t,u:cleanUrl(S(r[2],500)),p:[1,2,3].includes(r[3])?r[3]:0});
+      const q=Math.floor(Number(r[4]))||0;
+      s.lists[x.k].push(item(iid,t,{u:cleanUrl(S(r[2],500)),p:[1,2,3].includes(r[3])?r[3]:0,q:q>=2&&q<=99?q:1,n:S(r[5],300).trim(),b:cleanUrl(S(r[6],500))}));
     }
   });
   s.notes=S(a[6],1000);
   s.doodle=Array.isArray(a[7])?a[7].filter(okStroke).slice(0,300):[];
   s.stickers=[...new Set(S(a[8],12).split('').map(n=>STICKERS[+n]).filter(Boolean))];
+  s.by=okDay(a[9]);
   return s;
 }
 const encode=s=>b64(lzw(new TextEncoder().encode(JSON.stringify(pack(s)))));
@@ -400,7 +432,7 @@ function sync(){
     }
     /* a sheet this phone holds is this phone's: say so before any marks are asked for */
     for(const r of sheets)if(r.id===mine.id&&!mineIds.has(r.id)){await rpc('take_sheet',{sid:r.id});mineIds.add(r.id)}
-    const rows=await api('GET','/rest/v1/claims?select=sheet_id,item_id,uid,share,bought');
+    const rows=await api('GET','/rest/v1/claims?select=sheet_id,item_id,uid,share,bought,qty');
     for(const id of fam.srv||[])if(!sheets.some(r=>r.id===id)){family.delete(id);delete others[id]}
     fam.srv=[];
     for(const r of sheets){
@@ -414,8 +446,8 @@ function sync(){
       family.set(r.id,s);fam.srv.push(r.id);
       const old=claims[r.id]||{},now={},oth={};
       for(const c of rows)if(c.sheet_id===r.id){
-        if(c.uid===sess.uid)now[c.item_id]=Object.assign({at:Date.now()},old[c.item_id],{b:c.bought?1:0,sh:c.share?1:0});
-        else(oth[c.item_id]||(oth[c.item_id]=[])).push({name:names[c.uid]||'Someone',share:c.share,bought:c.bought});
+        if(c.uid===sess.uid)now[c.item_id]=Object.assign({at:Date.now()},old[c.item_id],{b:c.bought?1:0,sh:c.share?1:0,n:c.qty||1});
+        else(oth[c.item_id]||(oth[c.item_id]=[])).push({name:names[c.uid]||'Someone',share:c.share,bought:c.bought,qty:c.qty||1});
       }
       claims[r.id]=now;others[r.id]=oth;
     }
@@ -598,13 +630,13 @@ function listEditor(sec){
   const wrap=h('section',{class:'sec'});
   let open=null;
   const list=()=>mine.lists[sec.k];
-  const label=it=>[it.t,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗'):null];
+  const label=it=>[it.t,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗'):null];
   function draw(focusId){
     const it=list().find(i=>i.id===open);
     fill(wrap,
       h('div',{class:'sec-h'},h('h2',{id:'h-'+sec.k},sec.title),sec.dd&&mine.stickers.includes(sec.dd)?doodle(sec.dd):null),
       list().length?h('ul',{class:'chips','aria-labelledby':'h-'+sec.k},list().map(i=>h('li',{class:'chip'+(i.id===open?' open':'')},
-        h('button',{type:'button',class:'chip-main',id:'chip-'+i.id,'aria-expanded':String(i.id===open),title:'Add a link or a price',onclick:()=>{open=open===i.id?null:i.id;draw('chip-'+i.id)}},label(i)),
+        h('button',{type:'button',class:'chip-main',id:'chip-'+i.id,'aria-expanded':String(i.id===open),title:'Add a link, how many, a note or a price',onclick:()=>{open=open===i.id?null:i.id;draw('chip-'+i.id)}},label(i)),
         h('button',{type:'button',class:'chip-x','aria-label':'Remove '+i.t,onclick:()=>remove(i)},'×')))):null,
       it?editor(it):null,
       h('form',{class:'add',onsubmit:e=>{e.preventDefault();add(e.target.elements[0])}},
@@ -618,7 +650,7 @@ function listEditor(sec){
     const t=input.value.trim();if(!t)return;
     if(list().length>=60){toast('That list is full.');return}
     const used=new Set(allItems(mine).map(i=>i.id));let id;do{id=rid(4)}while(used.has(id));
-    list().push({id,t,u:'',p:0});save();draw('add-'+sec.k);
+    list().push(item(id,t));save();draw('add-'+sec.k);
   }
   function remove(i){
     const L=list();L.splice(L.indexOf(i),1);if(open===i.id)open=null;save();draw('add-'+sec.k);
@@ -632,6 +664,14 @@ function listEditor(sec){
       h('div',null,h('label',{class:'f',for:'u-'+it.id},'Link, if there’s a particular one (optional)'),
         h('input',{type:'url',id:'u-'+it.id,value:it.u,placeholder:'https://…',inputmode:'url',autocapitalize:'off',autocomplete:'off',
           onchange:e=>{const raw=e.target.value.trim(),u=cleanUrl(raw);it.u=u;e.target.value=u;save();relabel();if(raw&&!u)toast('That didn’t look like a web link, so it was left off.')}})),
+      h('div',null,h('label',{class:'f',for:'b-'+it.id},'Backup link, if the first one is gone (optional)'),
+        h('input',{type:'url',id:'b-'+it.id,value:it.b,placeholder:'https://…',inputmode:'url',autocapitalize:'off',autocomplete:'off',
+          onchange:e=>{const raw=e.target.value.trim(),u=cleanUrl(raw);it.b=u;e.target.value=u;save();if(raw&&!u)toast('That didn’t look like a web link, so it was left off.')}})),
+      h('div',null,h('label',{class:'f',for:'q-'+it.id},'How many?'),
+        h('input',{type:'number',class:'num',id:'q-'+it.id,min:1,max:99,step:1,inputmode:'numeric',value:it.q,
+          onchange:e=>{const v=Math.min(99,Math.max(1,Math.floor(+e.target.value)||1));it.q=v;e.target.value=v;save();relabel()}})),
+      h('div',null,h('label',{class:'f',for:'n-'+it.id},'A note for whoever buys it (optional)'),
+        h('textarea',{id:'n-'+it.id,maxlength:300,placeholder:'e.g. pick the brushed nickel one, or what it’s for',oninput:e=>{it.n=e.target.value.trim();save()}},it.n)),
       h('fieldset',{class:'seg'},h('legend',null,'About how much? ($ under 25 · $$ 25 to 75 · $$$ over 75)'),
         PRICE_WORDS.map((w,n)=>h('label',null,h('input',{type:'radio',name:'p-'+it.id,value:n,checked:it.p===n,onchange:()=>{it.p=n;save();relabel()}}),h('span',null,w)))),
       photoField(it),
@@ -698,6 +738,8 @@ function viewEdit(){
     familyBanner(),
     h('div',{class:'name'},h('label',{class:'f',for:'name'},'This sheet belongs to'),
       h('input',{type:'text',id:'name',value:mine.name,maxlength:40,placeholder:'Your name',autocomplete:'given-name',autocapitalize:'words',oninput:e=>{mine.name=e.target.value;save()}})),
+    h('div',{class:'buyby'},h('label',{class:'f',for:'by'},'Please buy by (optional, for things that take time to ship)'),
+      h('input',{type:'date',id:'by',value:mine.by,onchange:e=>{mine.by=okDay(e.target.value);save()}})),
     h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
       h('div',{class:'sizes'},SIZES.map(([k,l,ph])=>h('div',null,h('label',{class:'f',for:'size-'+k},l),
         h('input',{type:'text',id:'size-'+k,value:mine.sizes[k],maxlength:24,placeholder:ph,autocomplete:'off',oninput:e=>{mine.sizes[k]=e.target.value;save()}}))))),
@@ -717,10 +759,10 @@ function viewEdit(){
 }
 
 function example(){
-  const s=blank(),I=(t,p,u)=>({id:rid(4),t,p:p||0,u:u||''});
+  const s=blank(),I=(t,p,u,x)=>item(rid(4),t,Object.assign({p:p||0,u:u||''},x));
   s.name='Sam';s.t=Date.now();
   s.sizes={shirt:'XL',coat:'2XL',pants:'36 × 32',shoes:'11½'};
-  s.lists.need=[I('Shelves or storage bins for the garage',2),I('Compressed air dusters',1),I('Frames for two posters (18 × 24)',2)];
+  s.lists.need=[I('Shelves or storage bins for the garage',2),I('Compressed air dusters',1,'',{q:3,n:'Any brand. The kind with the little straw.'}),I('Frames for two posters (18 × 24)',2)];
   s.lists.love=[I('A LEGO set, the bigger the better',3,'https://www.lego.com/'),I('3D printer filament (PETG, any color)',2),I('Zip-up hoodie in dark teal or purple',2),I('Display case for die-cast cars',2)];
   s.lists.nope=[I('Mugs (I own fourteen)'),I('Scented candles'),I('Novelty socks')];
   s.lists.treats=[I('Kit Kat',1),I('Lindor truffles',1),I('Fruit gummies',1),I('Anything zero sugar',1),I('One Hot Wheels car',1)];
@@ -735,6 +777,7 @@ function card(s,opt){
   const mineHere=claims[s.id]||{};
   const el=h('article',{class:'card'});
   el.append(h('div',{class:'title'},h('h1',null,who(s)+'’s',h('br'),'Christmas Cheat Sheet'),s.stickers.includes('tree')?doodle('tree'):null));
+  if(s.by)el.append(h('p',{class:'note',id:opt.claims?'buy-by':null},buyBy(s,opt.claims)));
   const sizes=SIZES.filter(([k])=>s.sizes[k].trim());
   if(sizes.length)el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
     h('dl',{class:'sizes-v'},sizes.map(([k,l])=>h('div',null,h('dt',null,l+':'),h('dd',null,s.sizes[k].trim()))))));
@@ -742,17 +785,33 @@ function card(s,opt){
   let hidden=0;
   for(const sec of SECTIONS){
     const items=s.lists[sec.k];if(!items.length)continue;
-    const meta=i=>[i.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[i.p]},'$'.repeat(i.p)):null,
-      i.u?(opt.print?null:h('a',{class:'lk',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗')):null];
+    const meta=i=>[i.q>1?h('span',{class:'qty','aria-label':i.q+' of these'},'× '+i.q):null,
+      i.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[i.p]},'$'.repeat(i.p)):null,
+      i.u?(opt.print?null:h('a',{class:'lk',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗')):null,
+      i.b?(opt.print?null:h('a',{class:'lk',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗')):null,
+      i.n?h('span',{class:'nt'},noteKids(i.n)):null];
     let body;
     const pic=i=>{const src=!opt.print&&(photos[s.id]||{})[i.id];
       return src?h('button',{type:'button',class:'pic','aria-label':'Photo of '+i.t+'. Tap to make it bigger or smaller.',onclick:e=>e.currentTarget.classList.toggle('big')},h('img',{src,alt:'',loading:'lazy'})):null};
     if(sec.claim&&!opt.print){
       const oth=(opt.claims&&others[s.id])||{};
-      const taken=i=>(oth[i.id]||[]).some(o=>!o.share);
+      const sumOf=i=>(oth[i.id]||[]).reduce((n,x)=>n+(x.qty||1),0);
+      const taken=i=>i.q>1?sumOf(i)>=i.q:(oth[i.id]||[]).some(o=>!o.share);
       const shown=items.filter(i=>!(opt.claims&&prefs.hide&&(mineHere[i.id]||taken(i))));hidden+=items.length-shown.length;
       body=shown.length?h('ul',{class:'rows'},shown.map(i=>{
         const me=opt.claims&&mineHere[i.id],got=!!me,o=oth[i.id]||[],full=taken(i)&&!got,by=listNames(o.map(x=>x.name));
+        if(i.q>1){   /* several wanted: each person says how many they are getting */
+          const n=got?Math.min(me.n||1,i.q):0,left=Math.max(0,i.q-sumOf(i)-n);
+          return h('li',{class:'many'+(left?'':' got')},
+            h('div',null,h('span',{class:'it'},i.t),meta(i),
+              opt.claims?h('span',{class:'by'},o.length?listNames(o.map(x=>x.name+' is getting '+x.qty))+'. ':'',left?left+' of '+i.q+' still needed':i.q+' of '+i.q+' covered'):null,
+              pic(i)),
+            opt.claims&&!full?h('div',{class:'cnt'},
+              got?h('button',{type:'button',class:'btn step',id:'less-'+i.id,'aria-label':'One fewer: '+i.t,disabled:n<=1,onclick:()=>opt.onQty(i,n-1,'less-'+i.id)},'−'):null,
+              h('button',{type:'button',class:'btn claim',id:'claim-'+i.id,'aria-pressed':String(got),
+                'aria-label':(got?'You’re getting '+n+' of ':o.length?'I’m getting the rest of ':'I’m getting all of ')+i.t,onclick:e=>opt.onClaim(i,e.currentTarget)},got?'✓ I’m getting '+n:o.length?'I’m getting the rest':'I’m getting these'),
+              got?h('button',{type:'button',class:'btn step',id:'more-'+i.id,'aria-label':'One more: '+i.t,disabled:!left,onclick:()=>opt.onQty(i,n+1,'more-'+i.id)},'+'):null):null);
+        }
         return h('li',{class:got||full?'got':''},
           h('div',null,h('span',{class:'it'},i.t),meta(i),
             o.length?h('span',{class:'by'},full?by+(o.length>1?' have':' has')+' this':got?'You’re in on this with '+by:by+(o.length>1?' are':' is')+' going in on this'):null,
@@ -848,7 +907,7 @@ function viewFamily(){
     else{
       const s=family.get(prefs.tab),shared=onList(s.id);
       if(shared&&!seen.has(s.id)){seen.add(s.id);loadPhotos(s.id).then(ch=>{if(ch&&prefs.tab===s.id&&panel.isConnected)draw()})}
-      const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw),onShare:shared?(i,v)=>setShare(s,i,v,draw):null}),hid=+c.dataset.hidden;
+      const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw),onQty:(i,n,f)=>setQty(s,i,n,draw,f),onShare:shared?(i,v)=>setShare(s,i,v,draw):null}),hid=+c.dataset.hidden;
       fill(panel,
         ui.note?h('p',{class:'note'},ui.note==='new'?'Saved to Family on this phone. Open other people’s links and their sheets show up here too.':who(s)+' sent a newer sheet. What you marked is still marked.'):null,
         h('div',{class:'tools'},
@@ -875,20 +934,22 @@ function viewFamily(){
 }
 const mineOn=(s,i)=>'/rest/v1/claims?sheet_id=eq.'+s.id+'&item_id=eq.'+i.id+'&uid=eq.'+sess.uid;
 async function toggleClaim(s,i,btn,draw){
-  const c=claims[s.id]||(claims[s.id]={}),was=c[i.id],shared=onList(s.id),joining=!was&&((others[s.id]||{})[i.id]||[]).length>0;
+  const c=claims[s.id]||(claims[s.id]={}),was=c[i.id],shared=onList(s.id),o=(others[s.id]||{})[i.id]||[],many=i.q>1;
+  const joining=!was&&!many&&o.length>0,n=many?i.q-o.reduce((k,x)=>k+(x.qty||1),0):1;
+  if(!was&&n<1)return;
   if(was)delete c[i.id];
-  else{c[i.id]={b:0,at:Date.now(),sh:joining?1:0};confetti(btn)}
+  else{c[i.id]={b:0,at:Date.now(),sh:joining?1:0,n};confetti(btn)}
   store.set(LS.claims,claims);
   draw(prefs.hide&&c[i.id]?'hide':'claim-'+i.id);
   if(!shared){
     if(was)toast('Unmarked.');
-    else toast('Marked. Only this phone knows.',{label:'Tell the other gift-givers',fn:()=>tellOthers(s,i)});
+    else toast(n>1?'Marked all '+n+'. Tap − if you’re getting fewer. Only this phone knows.':'Marked. Only this phone knows.',{label:'Tell the other gift-givers',fn:()=>tellOthers(s,i)});
     return;
   }
   try{
     if(was)await api('DELETE',mineOn(s,i));
-    else await api('POST','/rest/v1/claims',{sheet_id:s.id,item_id:i.id,uid:sess.uid,share:joining});
-    toast(was?'Unmarked. The others can see it’s open again.':joining?'You’re in on it. '+who(s)+' won’t see a thing.':'Marked. The others can see it’s covered. '+who(s)+' can’t.');
+    else await api('POST','/rest/v1/claims',{sheet_id:s.id,item_id:i.id,uid:sess.uid,share:joining,qty:n});
+    toast(was?'Unmarked. The others can see it’s open again.':n>1?'Marked all '+n+'. Tap − if you’re getting fewer. '+who(s)+' won’t see a thing.':joining?'You’re in on it. '+who(s)+' won’t see a thing.':'Marked. The others can see it’s covered. '+who(s)+' can’t.');
   }catch(e){
     if(was)c[i.id]=was;else delete c[i.id];
     store.set(LS.claims,claims);
@@ -902,8 +963,16 @@ async function setShare(s,i,v,draw){
   try{await api('PATCH',mineOn(s,i),{share:!!v});toast(v?'Others can now chip in on this.':'Just you on this one.')}
   catch(e){c.sh=v?0:1;store.set(LS.claims,claims);toast('That didn’t reach the family list. Check your connection and try again.');draw('sh-'+i.id)}
 }
+async function setQty(s,i,n,draw,focusId){
+  const c=(claims[s.id]||{})[i.id];if(!c||n<1||n>i.q)return;
+  const was=c.n||1;c.n=n;store.set(LS.claims,claims);draw(focusId);
+  if(document.activeElement===document.body)document.getElementById('claim-'+i.id)?.focus();
+  if(!onList(s.id))return;
+  try{await api('PATCH',mineOn(s,i),{qty:n})}
+  catch(e){c.n=was;store.set(LS.claims,claims);toast('That didn’t reach the family list. Check your connection and try again.');await sync().catch(()=>{});draw()}
+}
 async function tellOthers(s,i){
-  const text='I’m getting “'+i.t+'” for '+who(s)+' 🎁 (shh, don’t tell '+who(s)+')';
+  const k=i.q>1?((claims[s.id]||{})[i.id]||{}).n||1:0,text='I’m getting '+(k?k+' of ':'')+'“'+i.t+'” for '+who(s)+' 🎁 (shh, don’t tell '+who(s)+')';
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e&&e.name==='AbortError')return}}
   toast(await copyText(text)?'Copied. Paste it in a chat that doesn’t include '+who(s)+'.':text);
 }
@@ -920,7 +989,8 @@ function shopping(draw){
     h('p',{class:'lede',id:'countdown'},d===0?'It’s Christmas Day.':d===1?'1 day to Christmas.':d+' days to Christmas.'));
   if(!all.length){el.append(h('p',{class:'empty'},'Nothing yet. Tap “I’m getting this” on someone’s sheet and it lands here.'));return el}
   const sharers=x=>((others[x.s.id]||{})[x.i.id]||[]);
-  const cost=x=>x.c.$!=null?x.c.$:EST[x.i.p]/(1+sharers(x).length);
+  const guess=x=>x.i.q>1?EST[x.i.p]*(x.c.n||1):EST[x.i.p]/(1+sharers(x).length);
+  const cost=x=>x.c.$!=null?x.c.$:guess(x);
   const budgets=prefs.budget&&typeof prefs.budget==='object'?prefs.budget:(prefs.budget={});
   const covered=people.filter(s=>all.some(x=>x.s===s)).length,left=all.filter(x=>!x.c.b).length;
   const total=all.reduce((n,x)=>n+cost(x),0),cap=people.reduce((n,s)=>n+(budgets[s.id]||0),0);
@@ -930,6 +1000,7 @@ function shopping(draw){
   for(const s of people){
     const rows=all.filter(x=>x.s===s),sum=rows.reduce((n,x)=>n+cost(x),0),b=budgets[s.id]||0;
     el.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'For '+who(s))),
+      s.by&&rows.length?h('p',{class:'hint'},buyBy(s,true)):null,
       h('div',{class:'money'},
         h('label',{for:'bud-'+s.id},'Budget $'),
         h('input',{type:'number',class:'num',id:'bud-'+s.id,min:0,step:1,inputmode:'decimal',value:b||'',placeholder:'none',
@@ -939,13 +1010,15 @@ function shopping(draw){
       rows.length?h('ul',{class:'rows shop'},rows.map(({i,c})=>h('li',{class:c.b?'got':''},
         h('label',{class:'check'},h('input',{type:'checkbox',id:'b-'+i.id,checked:!!c.b,'aria-label':'Bought '+i.t,onchange:e=>{c.b=e.target.checked?1:0;store.set(LS.claims,claims);draw('b-'+i.id);
             if(onList(s.id))api('PATCH',mineOn(s,i),{bought:!!c.b}).catch(()=>toast('That didn’t reach the family list. It’s kept on this phone for now.'))}}),
-          h('span',null,h('span',{class:'it'},i.t),i.p?h('span',{class:'price'},'$'.repeat(i.p)):null,
+          h('span',null,h('span',{class:'it'},i.t),i.q>1?h('span',{class:'qty'},'× '+(c.n||1)):null,i.p?h('span',{class:'price'},'$'.repeat(i.p)):null,
+            i.n?h('span',{class:'nt'},noteKids(i.n)):null,
             sharers({s,i}).length?h('span',{class:'by'},'with '+listNames(sharers({s,i}).map(o=>o.name))+', so the guess is your share'):null)),
         h('span',{class:'pay'},
           h('label',{for:'c-'+i.id,'aria-label':'Cost of '+i.t+' in dollars'},'$'),
-          h('input',{type:'number',class:'num',id:'c-'+i.id,min:0,step:'any',inputmode:'decimal',value:c.$!=null?c.$:'',placeholder:EST[i.p]||'cost',
+          h('input',{type:'number',class:'num',id:'c-'+i.id,min:0,step:'any',inputmode:'decimal',value:c.$!=null?c.$:'',placeholder:guess({s,i,c})||'cost',
             onchange:e=>{const v=e.target.value.trim();if(v===''||isNaN(+v))delete c.$;else c.$=Math.max(0,+v);store.set(LS.claims,claims);draw('c-'+i.id)}}),
-          i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null)))):
+          i.u?h('a',{class:'btn small',href:i.u,target:'_blank',rel:'noopener noreferrer','aria-label':'See '+i.t+' (opens the link)'},'see it ↗'):null,
+          i.b?h('a',{class:'btn small quiet',href:i.b,target:'_blank',rel:'noopener noreferrer','aria-label':'Backup link for '+i.t+', if the first one is gone'},'backup ↗'):null)))):
         h('p',{class:'empty'},'Nothing marked for '+who(s)+' yet.')));
   }
   return el;
@@ -1012,6 +1085,27 @@ function route(){
       history.replaceState(null,'','#family');
       return sync().then(()=>render());
     }).catch(()=>{ui.busy=false;render();toast('Couldn’t reach the family list. Check your connection and open the link again.')});
+    return;
+  }
+  const ad=/^#add=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if(ad){
+    history.replaceState(null,'',location.pathname+location.search);ui.view='edit';
+    let s=null;try{s=decode(ad[1])}catch(e){}
+    const n=s?allItems(s).length:0;
+    if(!n){ui.view='bad';render();return}
+    render();
+    if(confirm('Add '+n+(n===1?' thing':' things')+' from this link to your own sheet?')){
+      const used=new Set(allItems(mine).map(i=>i.id));let added=0;
+      for(const sec of SECTIONS)for(const i of s.lists[sec.k]){
+        const L=mine.lists[sec.k];
+        if(L.length>=60||L.some(x=>x.t===i.t&&x.u===i.u))continue;
+        let id=i.id;while(used.has(id))id=rid(4);used.add(id);
+        L.push(Object.assign({},i,{id}));added++;
+      }
+      if(s.by&&!mine.by)mine.by=s.by;
+      if(added){save();flush()}
+      render();toast(added?'Added '+added+(added===1?' thing':' things')+' to your sheet.':'Those were already on your sheet.');
+    }
     return;
   }
   const m=/^#s=([A-Za-z0-9_-]+)/.exec(location.hash);

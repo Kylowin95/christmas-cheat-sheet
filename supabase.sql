@@ -39,6 +39,8 @@ create table if not exists claims (
   created_at timestamptz not null default now(),
   primary key (sheet_id, item_id, uid)
 );
+-- How many of an item this person is getting, when the sheet asks for more than one.
+alter table claims add column if not exists qty smallint not null default 1 check (qty between 1 and 99);
 create table if not exists photos (
   sheet_id text not null references sheets on delete cascade,
   item_id text not null check (item_id ~ '^[a-z0-9]{1,8}$'),
@@ -153,7 +155,7 @@ revoke all on families, members, sheets, sheet_owners, claims, photos from anon,
 grant select on families, sheets, sheet_owners to authenticated;
 grant select, update (name) on members to authenticated;
 grant delete on sheets to authenticated;
-grant select, insert, delete, update (share, bought) on claims to authenticated;
+grant select, insert, delete, update (share, bought, qty) on claims to authenticated;
 grant select, insert, update, delete on photos to authenticated;
 revoke all on function is_member(uuid), owns(text), in_sheet_family(text), create_family(text, text, text), join_family(text), put_sheet(text, uuid, text, jsonb), take_sheet(text) from anon, public;
 grant execute on function is_member(uuid), owns(text), in_sheet_family(text), create_family(text, text, text), join_family(text), put_sheet(text, uuid, text, jsonb), take_sheet(text) to authenticated;
