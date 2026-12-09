@@ -241,3 +241,74 @@ create policy photos_read on photos for select to authenticated using (in_sheet_
 revoke all on sheet_guests from anon, public, authenticated;
 revoke all on function is_guest(text), guest_code(text), join_sheet(text, text), people(text[]) from anon, public;
 grant execute on function is_guest(text), guest_code(text), join_sheet(text, text), people(text[]) to authenticated;
+
+-- Notifications (Kyle, 2026-12-09): about ten minutes after someone stops adding to their sheet, everyone else who
+-- may see it (the family and the sheet's guests) and who has turned notifications on is told "Kyle added 3 new
+-- things". Never the sheet's owners, and never anything about who is getting what.
+create table if not exists push_subs (
+  endpoint text primary key check (endpoint ~ '^https://' and char_length(endpoint) <= 1000),
+  uid uuid not null,
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  created_at timestamptz not null default now()
+);
+alter table push_subs enable row level security;
+revoke all on push_subs from anon, public, authenticated;
+
+-- the things that can be given (need, love, treats, gift cards): what "new things" counts
+create or replace function gift_items(d jsonb) returns table (id text, title text)
+language sql immutable set search_path = public as $$
+  select e->>0, e->>1 from jsonb_array_elements(case when jsonb_typeof(d->5) = 'array' then d->5 else '[]'::jsonb end) with ordinality sec(v, n),
+       jsonb_array_elements(case when jsonb_typeof(sec.v) = 'array' then sec.v else '[]'::jsonb end) e
+   where sec.n in (1, 2, 4, 6) and jsonb_typeof(e) = 'array'
+$$;
+alter table sheets add column if not exists notified_items text[] not null default '{}';
+alter table sheets add column if not exists notified_at timestamptz;
+-- what is already on everyone's sheet today is not news
+update sheets set notified_items = coalesce((select array_agg(g.id) from gift_items(data) g), '{}'), notified_at = now()
+ where notified_at is null;
+
+create or replace function save_push(ep text, p text, a text) returns void
+language sql security definer set search_path = public as $$
+  insert into push_subs (endpoint, uid, p256dh, auth) values (ep, auth.uid(), p, a)
+  on conflict (endpoint) do update set uid = excluded.uid, p256dh = excluded.p256dh, auth = excluded.auth
+$$;
+create or replace function forget_push(ep text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_subs where endpoint = ep and uid = auth.uid()
+$$;
+revoke all on function save_push(text, text, text), forget_push(text), gift_items(jsonb) from anon, public;
+grant execute on function save_push(text, text, text), forget_push(text) to authenticated;
+
+-- For the sender only (service role): sheets quiet for ten minutes with changes not yet looked at, and who to tell.
+create or replace function sheets_to_announce() returns table (id text, name text, items jsonb, notified text[])
+language sql stable security definer set search_path = public as $$
+  select s.id, s.name, coalesce((select jsonb_agg(jsonb_build_array(g.id, g.title)) from gift_items(s.data) g), '[]'::jsonb), s.notified_items
+    from sheets s where s.updated_at < now() - interval '10 minutes' and (s.notified_at is null or s.updated_at > s.notified_at)
+$$;
+create or replace function push_targets(sid text) returns setof push_subs
+language sql stable security definer set search_path = public as $$
+  select p.* from push_subs p
+   where (p.uid in (select m.uid from members m join sheets s on s.family_id = m.family_id where s.id = sid)
+          or p.uid in (select g.uid from sheet_guests g where g.sheet_id = sid))
+     and p.uid not in (select o.uid from sheet_owners o where o.sheet_id = sid)
+$$;
+create or replace function announced(sid text, ids text[]) returns void
+language sql security definer set search_path = public as $$
+  update sheets set notified_items = ids, notified_at = now() where id = sid
+$$;
+revoke all on function sheets_to_announce(), push_targets(text), announced(text, text[]) from anon, public, authenticated;
+grant execute on function sheets_to_announce(), push_targets(text), announced(text, text[]) to service_role;
+grant select, delete on push_subs to service_role;
+
+-- Kept by the notification sender itself (supabase/functions/notify): its own key, made the first time it runs.
+create table if not exists app_keys (name text primary key, value jsonb not null);
+alter table app_keys enable row level security;
+revoke all on app_keys from anon, public, authenticated;
+grant select, insert, update on app_keys to service_role;
+-- Every five minutes, ask the sender to announce whatever is due.
+create extension if not exists pg_cron;
+create extension if not exists pg_net with schema extensions;
+select cron.unschedule('family-xmas-notify') where exists (select 1 from cron.job where jobname = 'family-xmas-notify');
+select cron.schedule('family-xmas-notify', '*/5 * * * *',
+  $$ select net.http_post(url := 'https://vwnqozjnwiidamhubdjw.supabase.co/functions/v1/notify', body := '{}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb) $$);

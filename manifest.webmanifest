@@ -1,0 +1,8 @@
+{
+  "name": "Family Xmas",
+  "short_name": "Family Xmas",
+  "display": "standalone",
+  "background_color": "#17402d",
+  "theme_color": "#17402d",
+  "icons": [{ "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }]
+}

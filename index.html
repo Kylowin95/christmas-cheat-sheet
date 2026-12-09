@@ -13,6 +13,7 @@
 <meta name="application-name" content="Family Xmas">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23fbf5e3'/%3E%3Cpath d='M32 10 21 26h6L16 40h8L13 54h38L40 40h8L37 26h6z' fill='%231f5c3a'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
@@ -943,6 +944,45 @@ function pasteBox(){
     h('label',{class:'f',for:'paste'},'Links people have sent you'),ta,
     h('div',{class:'rowb',style:'margin-top:8px'},h('button',{type:'submit',class:'btn'},'Add these sheets')));
 }
+/* ---------- notifications: only in the home-screen app on an iPhone (Apple's rule), anywhere else that can ---------- */
+const PUSH_FN=SB.url+'/functions/v1/notify';
+const canPush=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const homeApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const pushOn=()=>canPush()&&Notification.permission==='granted'&&!!prefs.push;
+async function fnCall(method,body){
+  const r=await fetch(PUSH_FN+(method==='GET'?'?public':''),{method,headers:{apikey:SB.key,Authorization:'Bearer '+await token(),'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  if(!r.ok)throw new Error('notify '+r.status);return r.json();
+}
+const u8=b=>{const s=atob(b.replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))};
+/* tell the archive where this phone's notifications go; quietly again on each start, in case the phone changed it */
+async function keepPush(hello){
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){const k=await fnCall('GET');sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(k.public)})}
+  const j=sub.toJSON();
+  await rpc('save_push',{ep:j.endpoint,p:j.keys.p256dh,a:j.keys.auth});
+  if(hello)await fnCall('POST',{hello:{endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth}}).catch(()=>{});
+}
+async function turnOnPush(){
+  let perm;try{perm=await Notification.requestPermission()}catch(e){perm='denied'}
+  if(perm!=='granted'){toast(perm==='denied'?'Notifications are off for Family Xmas. You can turn them on in your phone’s Settings, under Notifications.':'No notifications for now.');redraw();return}
+  try{await keepPush(true);prefs.push=1;savePrefs();toast('Notifications are on.');redraw()}
+  catch(e){toast('Couldn’t turn notifications on just now. Check your connection and try again.')}
+}
+function pushCard(){
+  if(!((fam&&fam.asked)||guests.length)||prefs.pushNo||pushOn())return null;
+  const no=h('button',{type:'button',class:'btn small quiet',onclick:()=>{prefs.pushNo=1;savePrefs();redraw()}},'Not now');
+  if(isIOS&&!homeApp())return h('div',{class:'note',id:'push-card'},
+    h('strong',null,'Want a notification when someone adds to their list?'),' Put Family Xmas on your Home Screen: tap the Share button, then ',h('strong',null,'Add to Home Screen'),'. Open it from there and turn notifications on.',
+    h('div',{class:'rowb',style:'margin-top:8px'},no));
+  if(!canPush())return null;
+  const denied=Notification.permission==='denied';
+  return h('div',{class:'note',id:'push-card'},
+    denied?'Notifications are turned off for Family Xmas. To get them, turn them on in your phone’s Settings, under Notifications.':
+      'Get a notification when someone adds new things to their list. Nobody is ever told what you’re getting.',
+    h('div',{class:'rowb',style:'margin-top:8px'},denied?null:h('button',{type:'button',class:'btn red small',id:'push-on',onclick:turnOnPush},'Turn on notifications'),no));
+}
 function viewFamily(){
   if(fam&&!fam.asked)return viewWho();
   const wrap=h('div',{class:'paper'}),ids=[...family.keys()];
@@ -952,7 +992,7 @@ function viewFamily(){
     for(const id of fam.srv||[]){family.delete(id);delete claims[id];delete others[id]}
     fam=null;store.set(LS.fam,null);keepCode();saveFamily();store.set(LS.claims,claims);render()}},'Leave this family list on this phone'):null;
   if(!ids.length){
-    fill(wrap,head,
+    fill(wrap,head,ui.busy?null:pushCard(),
       h('div',{class:'title'},h('h1',null,ui.busy?'Opening the family list…':fam?'Nobody else is here yet':'Family sheets'),doodle('gift')),
       ui.busy?null:h('p',null,fam?'Send the family link, and each person’s sheet shows up here as they fill it in.':'For one shared list, start a family list from My sheet. Or when someone sends you their own cheat sheet, open the link and it lands here.'),
       ui.busy?null:fam?famLinkBox():pasteBox(),leave);
@@ -964,7 +1004,8 @@ function viewFamily(){
     const all=[...ids,'list'],n=(all.indexOf(prefs.tab)+(e.key==='ArrowRight'?1:all.length-1))%all.length;
     prefs.tab=all[n];savePrefs();draw('tab-'+all[n]);e.preventDefault()}});
   const panel=h('div',{role:'tabpanel',id:'panel'});
-  fill(wrap,head,tabs,panel,h('details',null,h('summary',null,fam?'More':'Add more sheets'),pasteBox(),leave));
+  fill(wrap,head,pushCard(),tabs,panel,h('details',null,h('summary',null,fam?'More':'Add more sheets'),pasteBox(),leave,
+    prefs.pushNo&&!pushOn()&&canPush()?h('button',{type:'button',class:'btn small quiet',style:'margin-top:14px;margin-left:8px',onclick:()=>{prefs.pushNo=0;savePrefs();redraw()}},'Notifications…'):null));
   const seen=new Set();
   function draw(focusId){
     const n=myClaims().length;
@@ -1157,8 +1198,8 @@ function render(){
 /* the family code stays in the address (?f=...), so "Add to Home Screen" saves a copy that finds the family again:
    on an iPhone the home-screen copy does not share this browser's memory */
 function keepCode(){
-  const want=fam?'?f='+fam.code:'';
-  if(location.search!==want&&(fam||/[?&]f=/.test(location.search)))history.replaceState(null,'',location.pathname+want+location.hash);
+  const q=[fam?'f='+fam.code:'',guests.length?'g='+guests.map(g=>g.code).join('.'):''].filter(Boolean).join('&'),want=q?'?'+q:'';
+  if(location.search!==want&&(fam||guests.length||/[?&][fg]=/.test(location.search)))history.replaceState(null,'',location.pathname+want+location.hash);
 }
 function typing(){const a=document.activeElement;return!!(a&&$('#main').contains(a)&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!['checkbox','radio','file'].includes(a.type)))}
 function redraw(){const y=scrollY;render();scrollTo(0,y)}
@@ -1167,6 +1208,10 @@ function route(){
   /* a phone that has no family yet, opened from an address carrying one (a home-screen icon saved from the family list), joins it */
   const qf=/[?&]f=([a-z0-9]{12,24})/.exec(location.search);
   if(qf&&!fam&&!/^#f=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#f='+qf[1]);
+  /* sheets shared with this phone, opened from an address that carries them (a home-screen icon saved from one) */
+  const qg=/[?&]g=([a-z0-9.]+)/.exec(location.search);
+  if(qg){const want=qg[1].split('.').filter(c=>/^[a-z0-9]{12,24}$/.test(c)&&!guests.some(g=>g.code===c));
+    if(want.length)Promise.all(want.map(c=>openShared(c).catch(()=>{}))).then(()=>{if(ui.view==='family')redraw()})}
   const fm=/^#f=([a-z0-9]{12,24})/.exec(location.hash);
   if(fm){
     ui.view='family';
@@ -1237,6 +1282,11 @@ snowLabel();route();snow.start();
 if(fam||guests.length)refresh();if(fam&&fam.mine)loadPhotos(fam.mine);
 setInterval(()=>{if(ui.view==='family')refresh()},20000);
 document.addEventListener('visibilitychange',refresh);
+/* opening the app clears the notifications waiting and the red number on its icon */
+function seenPush(){if(document.hidden)return;navigator.clearAppBadge?.().catch(()=>{});navigator.serviceWorker?.ready.then(r=>r.getNotifications()).then(ns=>ns.forEach(n=>n.close())).catch(()=>{})}
+document.addEventListener('visibilitychange',seenPush);seenPush();
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go==='family'&&location.hash!=='#family')location.hash='#family'});
+if(pushOn())keepPush(false).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:'||location.hostname==='localhost')navigator.serviceWorker?.register('sw.js').catch(()=>{});
 })();
 </script>
