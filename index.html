@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cheat Sheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23fbf5e3'/%3E%3Cpath d='M32 10 21 26h6L16 40h8L13 54h38L40 40h8L37 26h6z' fill='%231f5c3a'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&display=swap" rel="stylesheet">
@@ -161,6 +162,8 @@ label.btn:focus-within{outline:3px solid #1766c2;outline-offset:2px}
 .buyby input{max-width:15em}
 details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:1.1rem}
+details.again{margin-top:26px}
+details.again summary{font-size:1rem;color:var(--soft)}
 
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100vw - 24px);background:var(--ink);color:#fff;padding:10px 14px;border-radius:14px 20px 14px 22px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 #toast:empty{display:none}
@@ -354,7 +357,7 @@ const photos={};      /* sheet -> item -> picture */
 const names={};       /* a phone's identity -> the name it goes by */
 const saveFam=()=>store.set(LS.fam,fam);
 const onList=id=>!!(fam&&fam.srv&&fam.srv.includes(id));
-const famUrl=()=>location.href.split('#')[0]+'#f='+fam.code;
+const famUrl=()=>location.origin+location.pathname+'#f='+fam.code;
 const listNames=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const mark=t=>{const el=document.getElementById('saved');if(el)el.textContent=t};
 
@@ -538,23 +541,24 @@ function viewWho(){
   const list=fam.who||[];
   const name=h('input',{type:'text',id:'who-name',value:mine.name,maxlength:40,placeholder:'Your name',autocapitalize:'words',autocomplete:'given-name'});
   const fail=()=>toast('That didn’t go through. Check your connection and try again.');
+  async function take(p){
+    try{
+      await rpc('take_sheet',{sid:p.id});
+      const rows=await api('GET','/rest/v1/sheets?id=eq.'+p.id+'&select=data'),s=unpack(rows[0].data);
+      s.id=p.id;mine=s;store.set(LS.mine,pack(mine));fam.asked=true;fam.mine=p.id;saveFam();
+      await sync().catch(()=>{});render();
+    }catch(e){fail()}
+  }
+  /* joining is the usual thing; "that's me on another phone" sits behind a fold, so nobody taps someone else's name by accident */
   return h('div',{class:'paper'},
     h('div',{class:'title'},h('h1',null,fam.name),doodle('tree')),
-    h('p',{class:'lede'},'One list for the whole family. First, so nobody’s surprise is spoiled: which one are you?'),
-    list.length?h('div',{class:'more'},list.map(p=>h('button',{type:'button',class:'btn',onclick:async()=>{
-      const n=p.name||'this person';
-      if(!confirm('You are '+n+'? You’ll be able to change that sheet on this phone, and you won’t be shown what people are getting you.'))return;
-      try{
-        await rpc('take_sheet',{sid:p.id});
-        const rows=await api('GET','/rest/v1/sheets?id=eq.'+p.id+'&select=data'),s=unpack(rows[0].data);
-        s.id=p.id;mine=s;store.set(LS.mine,pack(mine));fam.asked=true;fam.mine=p.id;saveFam();
-        await sync().catch(()=>{});render();
-      }catch(e){fail()}
-    }},'I’m '+(p.name||'this one')))):null,
-    h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,list.length?'Not on the list yet?':'You’re the first one here')),
+    h('p',{class:'lede'},'One Christmas list for the whole family. Type your name to join.'),
+    h('section',{class:'sec'},
       h('form',{class:'add',onsubmit:async e=>{
         e.preventDefault();const n=name.value.trim();
         if(!n){toast('Type your name first.');name.focus();return}
+        const same=list.find(p=>p.name&&p.name.trim().toLowerCase()===n.toLowerCase());
+        if(same&&confirm('There’s already a '+same.name+' on this list. Is that you, opening it on another phone or iPad?\n\nOK: yes, that’s me.\nCancel: no, I’m someone else.')){take(same);return}
         try{
           await api('PATCH','/rest/v1/members?family_id=eq.'+fam.id+'&uid=eq.'+sess.uid,{name:n});
           const fresh=isEmpty(mine);
@@ -563,7 +567,12 @@ function viewWho(){
           if(fresh){location.hash='';if(ui.view==='edit')render();toast('You’re in. Fill in your sheet: it goes on the family list as you type.')}
           else render();
         }catch(x){fail()}
-      }},h('label',{class:'sr',for:'who-name'},'Your name'),name,h('button',{type:'submit',class:'btn'},'I’m new here'))));
+      }},h('label',{class:'sr',for:'who-name'},'Your name'),name,h('button',{type:'submit',class:'btn red'},'Join'))),
+    list.length?h('details',{class:'again'},h('summary',null,'Already joined on another phone or iPad? Tap your name'),
+      h('div',{class:'more'},list.map(p=>h('button',{type:'button',class:'btn',onclick:()=>{
+        const n=p.name||'this person';
+        if(confirm('Only tap OK if you are '+n+'.\n\nIf you’re not, you won’t be able to see what’s been bought for '+n+', and you won’t have a sheet of your own.'))take(p);
+      }},'I’m '+(p.name||'this one'))))):null);
 }
 
 /* ---------- small helpers ---------- */
@@ -711,7 +720,7 @@ function doodlePad(){
       STICKERS.map(n=>h('label',null,h('input',{type:'checkbox',id:'st-'+n,checked:mine.stickers.includes(n),onchange:e=>{mine.stickers=STICKERS.filter(x=>x===n?e.target.checked:mine.stickers.includes(x));save();const y=scrollY;render();scrollTo(0,y);document.getElementById('st-'+n)?.focus({preventScroll:true})}}),h('span',null,STICKER_NAMES[n])))));
 }
 
-const shareUrl=()=>location.href.split('#')[0]+'#s='+encode(mine)+'&v=1';
+const shareUrl=()=>location.origin+location.pathname+'#s='+encode(mine)+'&v=1';
 function viewEdit(){
   const panel=h('div',{class:'share',hidden:true,id:'share-panel'});
   function share(){
@@ -881,7 +890,7 @@ function viewFamily(){
   const leave=fam?h('button',{type:'button',class:'btn small quiet',style:'margin-top:14px',onclick:()=>{
     if(!confirm('Take “'+fam.name+'” off this phone? The list itself stays for everyone else.'))return;
     for(const id of fam.srv||[]){family.delete(id);delete claims[id];delete others[id]}
-    fam=null;store.set(LS.fam,null);saveFamily();store.set(LS.claims,claims);render()}},'Leave this family list on this phone'):null;
+    fam=null;store.set(LS.fam,null);keepCode();saveFamily();store.set(LS.claims,claims);render()}},'Leave this family list on this phone'):null;
   if(!ids.length){
     fill(wrap,head,
       h('div',{class:'title'},h('h1',null,ui.busy?'Opening the family list…':fam?'Nobody else is here yet':'Family sheets'),doodle('gift')),
@@ -1068,12 +1077,22 @@ function render(){
   $('#nav-edit').toggleAttribute('aria-current',false);$('#nav-family').toggleAttribute('aria-current',false);
   (v==='family'?$('#nav-family'):v==='bad'?null:$('#nav-edit'))?.setAttribute('aria-current','page');
   fill($('#main'),v==='edit'?viewEdit():v==='preview'?viewPreview():v==='bad'?viewBad():viewFamily());
+  keepCode();
   document.title=v==='family'&&family.has(prefs.tab)?who(family.get(prefs.tab))+'’s Christmas Cheat Sheet':'The Christmas Cheat Sheet';
+}
+/* the family code stays in the address (?f=...), so "Add to Home Screen" saves a copy that finds the family again:
+   on an iPhone the home-screen copy does not share this browser's memory */
+function keepCode(){
+  const want=fam?'?f='+fam.code:'';
+  if(location.search!==want&&(fam||/[?&]f=/.test(location.search)))history.replaceState(null,'',location.pathname+want+location.hash);
 }
 function typing(){const a=document.activeElement;return!!(a&&$('#main').contains(a)&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!['checkbox','radio','file'].includes(a.type)))}
 function redraw(){const y=scrollY;render();scrollTo(0,y)}
 function refresh(){if(fam&&!document.hidden)sync().then(ch=>{if(ch&&!typing())redraw()}).catch(()=>{})}
 function route(){
+  /* a phone that has no family yet, opened from an address carrying one (a home-screen icon saved from the family list), joins it */
+  const qf=/[?&]f=([a-z0-9]{12,24})/.exec(location.search);
+  if(qf&&!fam&&!/^#f=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search+'#f='+qf[1]);
   const fm=/^#f=([a-z0-9]{12,24})/.exec(location.hash);
   if(fm){
     ui.view='family';
