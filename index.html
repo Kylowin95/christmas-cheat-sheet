@@ -1280,22 +1280,24 @@ function maybeHome(soon){
 function viewFamily(){
   if(fam&&!fam.asked)return viewWho();
   const wrap=h('div',{class:'paper'}),ids=[...family.keys()];
+  /* a made-up sheet beside everyone's, so a person opening the list for the first time sees what a filled-in one looks like */
+  const exTab=fam||guests.length?'example':null,EX=exTab?example():null;
   const head=fam?h('div',{class:'fam-head'},h('h1',{class:'fam-name'},fam.name),h('button',{type:'button',class:'btn small',onclick:invite},'Invite')):null;
   const leave=fam?h('button',{type:'button',class:'btn small quiet',style:'margin-top:14px',onclick:()=>{
     if(!confirm('Take “'+fam.name+'” off this phone? The list itself stays for everyone else.'))return;
     for(const id of fam.srv||[]){family.delete(id);delete claims[id];delete others[id]}
     fam=null;store.set(LS.fam,null);keepCode();saveFamily();store.set(LS.claims,claims);render()}},'Leave this family list on this phone'):null;
-  if(!ids.length){
+  if(!ids.length&&!exTab){
     fill(wrap,head,ui.busy?null:pushCard(),
       h('div',{class:'title'},h('h1',null,ui.busy?'Opening the family list…':fam?'Nobody else is here yet':'Family sheets'),doodle('gift')),
       ui.busy?null:h('p',null,fam?'Send the family link, and each person’s sheet shows up here as they fill it in.':'For one shared list, start a family list from My sheet. Or when someone sends you their own cheat sheet, open the link and it lands here.'),
       ui.busy?null:fam?famLinkBox():pasteBox(),leave);
     return wrap;
   }
-  if(prefs.tab!=='list'&&!family.has(prefs.tab))prefs.tab=ids[0];
+  if(prefs.tab!=='list'&&!(prefs.tab==='example'&&exTab)&&!family.has(prefs.tab))prefs.tab=ids[0]||exTab;
   const tabs=h('div',{class:'tabs',role:'tablist','aria-label':'Sheets',onkeydown:e=>{
     if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
-    const all=[...ids,'list'],n=(all.indexOf(prefs.tab)+(e.key==='ArrowRight'?1:all.length-1))%all.length;
+    const all=[...ids,...(exTab?[exTab]:[]),'list'],n=(all.indexOf(prefs.tab)+(e.key==='ArrowRight'?1:all.length-1))%all.length;
     prefs.tab=all[n];savePrefs();draw('tab-'+all[n]);e.preventDefault()}});
   const panel=h('div',{role:'tabpanel',id:'panel'});
   fill(wrap,head,pushCard(),tabs,panel,h('details',null,h('summary',null,fam?'More':'Add more sheets'),pasteBox(),leave,
@@ -1305,9 +1307,13 @@ function viewFamily(){
     const n=myClaims().length;
     const tab=(id,text)=>h('button',{type:'button',role:'tab',id:'tab-'+id,'aria-selected':String(prefs.tab===id),'aria-controls':'panel',tabindex:prefs.tab===id?0:-1,
       onclick:()=>{prefs.tab=id;savePrefs();ui.note='';draw('tab-'+id)}},text);
-    fill(tabs,...ids.map(id=>tab(id,who(family.get(id)))),tab('list','My shopping list'+(n?' ('+n+')':'')));
+    fill(tabs,...ids.map(id=>tab(id,who(family.get(id)))),exTab?tab('example','Sam (example)'):null,tab('list','My shopping list'+(n?' ('+n+')':'')));
     panel.setAttribute('aria-labelledby','tab-'+prefs.tab);
     if(prefs.tab==='list')fill(panel,shopping(draw));
+    else if(prefs.tab==='example')fill(panel,
+      h('p',{class:'note'},'Sam is made up: this is an example of a filled-in sheet, to give you ideas. Fill in your own on ',h('strong',null,'My sheet'),'.'),
+      card(EX,{claims:false}),
+      h('div',{class:'more'},h('button',{type:'button',class:'btn red',onclick:()=>{location.hash='';ui.view='edit';render();scrollTo(0,0)}},'Fill in my sheet')));
     else{
       const s=family.get(prefs.tab),shared=onList(s.id);
       if(shared&&!seen.has(s.id)){seen.add(s.id);loadPhotos(s.id).then(ch=>{if(ch&&prefs.tab===s.id&&panel.isConnected)draw()})}
