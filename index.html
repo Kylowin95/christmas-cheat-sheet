@@ -165,6 +165,7 @@ select{font:inherit;color:inherit;min-height:44px;max-width:100%;padding:4px 8px
 .rows.imp li{flex-wrap:wrap}
 .rows.imp li>div:first-child{flex:1 1 12em}
 .imp-do{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
+.rowb select.mv{font-size:.95rem;max-width:9.5em;border-radius:999px}
 .imp-do select{font-size:.95rem;max-width:11.5em}
 .imp-do .chip-x{background:none;border:0;cursor:pointer;min-height:44px}
 .findit{display:flex;width:max-content;margin-top:6px}
@@ -754,6 +755,15 @@ function listEditor(sec){
     const L=list();L.splice(L.indexOf(i),1);if(open===i.id)open=null;save();draw('add-'+sec.k);
     toast('Removed “'+i.t+'”.',{label:'Undo',fn:()=>{L.push(i);save();draw('chip-'+i.id)}});
   }
+  /* to another list on the sheet. The item keeps its id, so its photo and any marks on it stay with it. */
+  function move(i,k){
+    const from=list(),to=mine.lists[k],title=SECTIONS.find(x=>x.k===k).title,at=from.indexOf(i);
+    if(at<0)return;
+    if(to.length>=60){toast('“'+title+'” is full.');return}
+    const redo=()=>{save();const y=scrollY;render();scrollTo(0,y)};
+    from.splice(at,1);to.push(i);redo();
+    toast('Moved “'+i.t+'” to '+title+'.',{label:'Undo',fn:()=>{const n=to.indexOf(i);if(n<0)return;to.splice(n,1);from.splice(Math.min(at,from.length),0,i);redo()}});
+  }
   function editor(it){
     const relabel=()=>{const b=document.getElementById('chip-'+it.id);if(b)fill(b,...label(it).filter(Boolean))};
     return h('div',{class:'editor',role:'group','aria-label':'Details for '+it.t},
@@ -774,7 +784,11 @@ function listEditor(sec){
         PRICE_WORDS.map((w,n)=>h('label',null,h('input',{type:'radio',name:'p-'+it.id,value:n,checked:it.p===n,onchange:()=>{it.p=n;save();relabel()}}),h('span',null,w)))),
       photoField(it),
       h('div',{class:'rowb'},
-        h('button',{type:'button',class:'btn small quiet',onclick:()=>remove(it)},'Remove'),h('span',{class:'grow'}),
+        h('button',{type:'button',class:'btn small quiet',onclick:()=>remove(it)},'Remove'),
+        h('label',{class:'sr',for:'mv-'+it.id},'Move '+it.t+' to another list'),
+        h('select',{class:'mv',id:'mv-'+it.id,onchange:e=>{const k=e.target.value;e.target.value='';if(k)move(it,k)}},
+          h('option',{value:''},'Move to…'),SECTIONS.filter(x=>x.k!==sec.k).map(x=>h('option',{value:x.k},x.title))),
+        h('span',{class:'grow'}),
         h('button',{type:'button',class:'btn small',onclick:()=>{open=null;draw('chip-'+it.id)}},'Done')));
   }
   draw();return wrap;
