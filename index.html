@@ -161,6 +161,14 @@ label.btn:focus-within{outline:3px solid #1766c2;outline-offset:2px}
 .step[disabled]{opacity:.35;cursor:default}
 .editor textarea{min-height:64px}
 .buyby{margin-top:10px}
+select{font:inherit;color:inherit;min-height:44px;max-width:100%;padding:4px 8px;background:var(--paper-hi);border:2px solid var(--ink);border-radius:12px}
+.rows.imp li{flex-wrap:wrap}
+.rows.imp li>div:first-child{flex:1 1 12em}
+.imp-do{display:flex;align-items:center;gap:2px;flex:none;margin-left:auto}
+.imp-do select{font-size:.95rem;max-width:11.5em}
+.imp-do .chip-x{background:none;border:0;cursor:pointer;min-height:44px}
+.findit{display:flex;width:max-content;margin-top:6px}
+.pastein{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .buyby input{max-width:15em}
 details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:1.1rem}
@@ -836,6 +844,8 @@ function viewEdit(){
     h('div',{class:'title'},h('h1',null,'The Christmas Cheat Sheet'),mine.stickers.includes('tree')?doodle('tree'):null),
     h('p',{class:'lede'},'Fill this in so your people know exactly what to get you. It saves on this phone as you type.'),
     familyBanner(),
+    allItems(mine).length?null:h('div',{class:'note pastein'},h('span',null,'Already keep a wish list somewhere, like a note on your phone?'),
+      h('button',{type:'button',class:'btn small',id:'paste-in',onclick:()=>{flush();location.hash='#import'}},'Paste it in')),
     h('div',{class:'name'},h('label',{class:'f',for:'name'},'This sheet belongs to'),
       h('input',{type:'text',id:'name',value:mine.name,maxlength:40,placeholder:'Your name',autocomplete:'given-name',autocapitalize:'words',oninput:e=>{mine.name=e.target.value;save()}})),
     h('div',{class:'buyby'},h('label',{class:'f',for:'by'},'Please buy by (optional, for things that take time to ship)'),
@@ -849,6 +859,7 @@ function viewEdit(){
     doodlePad(),
     panel,
     h('div',{class:'more'},
+      h('button',{type:'button',class:'btn small quiet',onclick:()=>{flush();location.hash='#import'}},'Paste in a list'),
       h('button',{type:'button',class:'btn small quiet',id:'show-example',onclick:()=>{flush();location.hash='#example'}},'Show an example'),
       h('button',{type:'button',class:'btn small quiet',onclick:()=>{if(!isEmpty(mine)&&confirm('Erase your whole sheet and start over?')){const id=mine.id;mine=blank();mine.id=id;save();flush();render()}}},'Start over')),
     h('div',{class:'actions'},
@@ -856,6 +867,169 @@ function viewEdit(){
       h('button',{type:'button',class:'btn',onclick:()=>{flush();location.hash='#preview'}},'Preview'),
       h('button',{type:'button',class:'btn',onclick:()=>printSheet(mine)},'Print'),
       h('span',{class:'saved',id:'saved','aria-live':'polite'},fam&&fam.mine===mine.id?'On the family list ✓':mine.t?'Saved ✓':'')));
+}
+
+/* ---------- paste in a list kept somewhere else ----------
+   A person who already keeps a wish list (a note on their phone, say) pastes it, a helper sorts it into the parts
+   of a sheet, and they look it over before anything is added. It only ever adds to the sheet. The helper is
+   supabase/functions/sort-list: it holds the Claude key and keeps nothing. If it can't be reached, each line
+   is listed as its own thing instead, so pasting still works. */
+const imp={text:'',stage:'paste',res:null,plain:false};
+const impReset=()=>{imp.text='';imp.stage='paste';imp.res=null;imp.plain=false};
+const IMPORT_MAX=12000;
+const IMPORT_SHORT={need:'I need',love:'I’d love',nope:'Don’t want',treats:'Treats',shops:'Shops',cards:'Gift cards'};
+function cleanSorted(d){
+  const S=(v,n)=>typeof v==='string'?v.replace(/\s+/g,' ').trim().slice(0,n):'';
+  const out={sizes:{},items:[],notes:''};
+  const z=d&&typeof d.sizes==='object'&&d.sizes||{};
+  for(const[k]of SIZES){const v=S(z[k],24);if(v)out.sizes[k]={v,on:!mine.sizes[k].trim()}}
+  for(const r of Array.isArray(d&&d.items)?d.items.slice(0,300):[]){
+    if(!r||!SECTIONS.some(x=>x.k===r.list))continue;
+    const t=S(r.text,120);if(!t)continue;
+    const q=Math.floor(Number(r.qty))||0;
+    const u=cleanUrl(S(r.link,500));
+    out.items.push({k:r.list,t,u,b:'',p:[1,2,3].includes(r.price)?r.price:0,q:q>=2&&q<=99?q:1,n:S(r.note,300),s:r.specific===true&&!u,f:null});
+  }
+  out.notes=typeof(d&&d.notes)==='string'?d.notes.trim().slice(0,600):'';
+  out.addNotes=!!out.notes;
+  return out;
+}
+/* without the helper: one thing a line, bullets and ticks taken off, a link kept with its line */
+function plainSorted(text){
+  const items=[];
+  for(const line of String(text).split(/\r?\n/)){
+    let t=line.replace(/^\s*(?:(?:[-*+•◦▪‣·–—]+|\d{1,3}[.)]|\[[ xX✓✔]?\]|[☐☑✓✔])\s*)+/,'').trim(),u='';
+    const m=/https?:\/\/[^\s<>"]+/.exec(t);
+    if(m){u=cleanUrl(m[0].replace(/[.,;:!?)]+$/,''));t=(t.slice(0,m.index)+t.slice(m.index+m[0].length)).replace(/\s+/g,' ').replace(/[\s:–—-]+$/,'').trim();if(!t&&u)t=new URL(u).hostname.replace(/^www\./,'')}
+    if(t)items.push({list:'love',text:t,link:u,price:0,qty:1,note:''});
+  }
+  return{sizes:{},items,notes:''};
+}
+async function helper(name,body,ms){
+  const tok=await token(),stop=new AbortController(),timer=setTimeout(()=>stop.abort(),ms);
+  try{
+    const res=await fetch(SB.url+'/functions/v1/'+name,{method:'POST',signal:stop.signal,
+      headers:{apikey:SB.key,Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!res.ok)throw new Error(name+' '+res.status);
+    return await res.json();
+  }finally{clearTimeout(timer)}
+}
+const sortList=text=>helper('sort-list',{text},60000);
+/* "Find it": the helper supabase/functions/find-item searches the web for one particular thing and answers with a shop's
+   page for it, a second shop as a backup and the price it saw. It only runs when asked, one thing at a time, and what it
+   found is shown before anything is added. A link the person pasted themselves is never replaced. */
+const FINDABLE=['need','love','treats'];
+const canFind=it=>it.s&&!it.u&&FINDABLE.includes(it.k)&&(it.f===null||it.f==='err');
+const dollars=n=>'$'+(Number.isInteger(n)?n:n.toFixed(2));
+async function findItem(it){
+  it.f='busy';
+  try{
+    const r=await helper('find-item',{text:it.t,note:it.n},120000),u=r&&r.found===true?cleanUrl(r.link):'';
+    if(!u){it.f='none';return}
+    const S=v=>typeof v==='string'?v.trim().slice(0,40):'',N=v=>typeof v==='number'&&v>0?v:0;
+    const b=cleanUrl(r.backup),price=N(r.price);
+    it.f={shop:S(r.shop)||new URL(u).hostname.replace(/^www\./,''),price,bshop:b?S(r.backup_shop)||new URL(b).hostname.replace(/^www\./,''):'',bprice:b?N(r.backup_price):0,was:it.p};
+    it.u=u;it.b=b;if(price)it.p=price<25?1:price<=75?2:3;
+  }catch(e){it.f='err'}
+}
+function addSorted(r){
+  const before=JSON.stringify(pack(mine)),used=new Set(allItems(mine).map(i=>i.id));
+  let added=0,had=0,full=0;
+  for(const it of r.items){
+    const L=mine.lists[it.k];
+    if(L.some(x=>x.t.toLowerCase()===it.t.toLowerCase())){had++;continue}
+    if(L.length>=60){full++;continue}
+    let id;do{id=rid(4)}while(used.has(id));used.add(id);
+    L.push(item(id,it.t,{u:it.u,b:it.b,p:it.p,q:it.q,n:it.n}));added++;
+  }
+  let extra=0;
+  for(const[k]of SIZES)if(r.sizes[k]&&r.sizes[k].on){mine.sizes[k]=r.sizes[k].v;extra++}
+  if(r.addNotes&&r.notes&&!mine.notes.includes(r.notes)){mine.notes=(mine.notes.trim()?mine.notes.trim()+'\n':'')+r.notes;mine.notes=mine.notes.slice(0,1000);extra++}
+  if(!added&&!extra){toast(had?'Those were already on your sheet.':'There was nothing to add.');return false}
+  save();flush();
+  const things=n=>n+(n===1?' thing':' things');
+  toast((added?'Added '+things(added)+' to your sheet.':'Added to your sheet.')+(had?' '+had+' already there.':'')+(full?' '+full+' left off: that list is full.':''),
+    {label:'Undo',fn:()=>{mine=unpack(JSON.parse(before));save();flush();render()}});
+  return true;
+}
+function viewImport(){
+  const back=()=>{location.hash=''};
+  const wrap=h('div',{class:'paper'});
+  function paste(){
+    const ta=h('textarea',{id:'imp-text',maxlength:IMPORT_MAX,rows:10,placeholder:'Paste your list here',oninput:e=>{imp.text=e.target.value}},imp.text);
+    const go=h('button',{type:'submit',class:'btn red'},'Sort it for me');
+    fill(wrap,
+      h('div',{class:'title'},h('h1',null,'Paste in a list')),
+      h('p',{class:'lede'},'Already keep a wish list somewhere, like a note on your phone? Copy it, paste it here, and it gets sorted into your sheet. You look it over before anything is added.'),
+      h('form',{onsubmit:async e=>{
+          e.preventDefault();
+          const text=ta.value.trim();if(!text){toast('Paste your list in first.');ta.focus();return}
+          imp.text=ta.value;go.disabled=true;ta.readOnly=true;go.textContent='Sorting…';
+          let raw=null;imp.plain=false;
+          try{raw=await sortList(text)}catch(err){raw=plainSorted(text);imp.plain=true}
+          imp.res=cleanSorted(raw);imp.stage='review';
+          if(ui.view==='import'){draw();scrollTo(0,0)}
+        }},
+        h('label',{class:'f',for:'imp-text'},'Your list'),ta,
+        h('p',{class:'hint'},'Sorting sends what you paste to Claude, an AI helper, to be read. It isn’t kept anywhere.'),
+        h('div',{class:'rowb',style:'margin-top:10px'},go,h('button',{type:'button',class:'btn',onclick:back},'Back to my sheet'))));
+  }
+  function review(){
+    const r=imp.res,sizes=SIZES.filter(([k])=>r.sizes[k]);
+    const nothing=!r.items.length&&!sizes.length&&!r.notes;
+    const count=()=>r.items.length;
+    const addBtn=h('button',{type:'button',class:'btn red',onclick:()=>{if(addSorted(r)){impReset();back()}}});
+    const label=()=>{addBtn.textContent=count()?'Add '+count()+(count()===1?' thing':' things')+' to my sheet':'Add to my sheet'};
+    const badges=it=>[it.q>1?h('span',{class:'qty'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗︎'):null];
+    const here=()=>ui.view==='import'&&imp.res===r&&imp.stage==='review';
+    const find=async list=>{
+      const todo=list.filter(canFind);if(!todo.length)return;
+      for(const it of todo)it.f='busy';draw();
+      const next=async()=>{const it=todo.shift();if(!it)return;await findItem(it);if(here())draw();return next()};
+      await Promise.all([next(),next()]);
+    };
+    const out=u=>({href:u,target:'_blank',rel:'noopener noreferrer'});
+    const found=it=>{const f=it.f;
+      if(f==='busy')return h('span',{class:'nt'},'Looking for it…');
+      if(f==='none')return h('span',{class:'nt'},'Couldn’t find one to be sure of. You can add a link yourself later.');
+      if(f==='err')return h('span',{class:'nt'},'Couldn’t look just now.');
+      if(!f)return null;
+      return [h('span',{class:'nt'},'Found at ',h('a',out(it.u),f.shop+' ↗︎'),f.price?', about '+dollars(f.price):'',
+        it.b?[' · backup at ',h('a',out(it.b),f.bshop+' ↗︎'),f.bprice?', about '+dollars(f.bprice):'']:null,
+        '. Open it to check it’s the right one.'),
+        h('button',{type:'button',class:'btn small quiet findit',onclick:()=>{it.u='';it.b='';it.p=f.was;it.f=null;draw()}},'Take the link off')]};
+    const row=it=>h('li',null,
+      h('div',null,h('span',{class:'it'},it.t,badges(it)),it.n?h('span',{class:'nt'},it.n):null,found(it),
+        canFind(it)?h('button',{type:'button',class:'btn small findit',onclick:()=>find([it])},it.f==='err'?'Try again':'Find it'):null),
+      h('div',{class:'imp-do'},
+        h('select',{'aria-label':'Where “'+it.t+'” goes',onchange:e=>{it.k=e.target.value;draw('imp-add')}},SECTIONS.map(x=>h('option',{value:x.k,selected:x.k===it.k},IMPORT_SHORT[x.k]))),
+        h('button',{type:'button',class:'chip-x','aria-label':'Leave out '+it.t,onclick:()=>{r.items.splice(r.items.indexOf(it),1);draw('imp-add')}},'×')));
+    label();addBtn.id='imp-add';
+    fill(wrap,
+      h('div',{class:'title'},h('h1',null,nothing?'Nothing to add':'Here’s how it sorted')),
+      nothing?h('p',{class:'lede'},'That didn’t seem to have anything for a sheet in it. Go back and check what was pasted.')
+        :h('p',{class:'lede'},'None of this is on your sheet yet. Move anything that’s in the wrong place, leave out what you don’t want, then add it.'),
+      r.items.some(canFind)?h('div',{class:'note pastein'},
+        h('span',null,'Some of these are particular things. Want a link, a backup and about how much for each? It looks them up on the web, which takes a little while.'),
+        h('button',{type:'button',class:'btn small',id:'find-all',onclick:()=>find(r.items)},'Find the specific ones ('+r.items.filter(canFind).length+')')):null,
+      imp.plain&&!nothing?h('p',{class:'note warn'},'It couldn’t be sorted just now, so each line is listed under “Things I’d love”. Move anything that belongs somewhere else, or go back and try again.'):null,
+      sizes.length?h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
+        h('ul',{class:'rows imp'},sizes.map(([k,l])=>{const z=r.sizes[k],old=mine.sizes[k].trim();
+          return h('li',null,h('label',{class:'check'},h('input',{type:'checkbox',checked:z.on,onchange:e=>{z.on=e.target.checked}}),
+            h('span',null,l+': '+z.v,old&&old!==z.v?h('span',{class:'nt'},'Your sheet says '+old+'. Tick to change it.'):null)))}))):null,
+      SECTIONS.map(sec=>{const L=r.items.filter(i=>i.k===sec.k);
+        return L.length?h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,sec.title)),h('ul',{class:'rows imp'},L.map(row))):null}),
+      r.notes?h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Extra notes')),
+        h('label',{class:'check'},h('input',{type:'checkbox',checked:r.addNotes,onchange:e=>{r.addNotes=e.target.checked}}),h('span',null,'Add this to my extra notes')),
+        h('p',{class:'notes-v'},r.notes)):null,
+      h('div',{class:'actions'},nothing?null:addBtn,
+        h('button',{type:'button',class:'btn',onclick:()=>{imp.stage='paste';imp.res=null;draw('imp-text')}},'Back')));
+  }
+  function draw(focusId){
+    if(imp.stage==='review'&&imp.res)review();else paste();
+    if(focusId){const f=document.getElementById(focusId);if(f)f.focus({preventScroll:true})}
+  }
+  draw();return wrap;
 }
 
 function example(){
@@ -1297,7 +1471,7 @@ function render(){
   $('#nav-edit').toggleAttribute('aria-current',false);$('#nav-family').toggleAttribute('aria-current',false);
   (v==='family'?$('#nav-family'):v==='bad'?null:$('#nav-edit'))?.setAttribute('aria-current','page');
   /* a phone that has joined a family but not yet said who it is is asked that first, on either tab */
-  fill($('#main'),v==='edit'&&fam&&!fam.asked?viewWho():v==='edit'?viewEdit():v==='preview'?viewPreview():v==='example'?viewExample():v==='bad'?viewBad():viewFamily());
+  fill($('#main'),(v==='edit'||v==='import')&&fam&&!fam.asked?viewWho():v==='edit'?viewEdit():v==='import'?viewImport():v==='preview'?viewPreview():v==='example'?viewExample():v==='bad'?viewBad():viewFamily());
   keepCode();
   document.title=v==='family'&&family.has(prefs.tab)?who(family.get(prefs.tab))+'’s Christmas Cheat Sheet':'The Christmas Cheat Sheet';
 }
@@ -1375,7 +1549,7 @@ function route(){
       if(!old||s.t>=old.t){family.set(s.id,s);saveFamily();ui.note=old?(s.t>old.t?'newer':''):'new'}
       ui.view='family';prefs.tab=s.id;savePrefs();history.replaceState(null,'','#family');
     }
-  }else ui.view=location.hash==='#family'?'family':location.hash==='#preview'?'preview':location.hash==='#example'?'example':'edit';
+  }else ui.view=location.hash==='#family'?'family':location.hash==='#preview'?'preview':location.hash==='#example'?'example':location.hash==='#import'?'import':'edit';
   render();scrollTo(0,0);
 }
 $('#nav-edit').addEventListener('click',()=>{if(location.hash&&location.hash!=='#')location.hash='';else{ui.view='edit';render()}});
