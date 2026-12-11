@@ -178,6 +178,18 @@ select{font:inherit;color:inherit;min-height:44px;max-width:100%;padding:4px 8px
 .imp-do select{font-size:.95rem;max-width:11.5em}
 .imp-do .chip-x{background:none;border:0;cursor:pointer;min-height:44px}
 .findit{display:flex;width:max-content;margin-top:6px}
+.qa{display:block;margin-top:5px;padding:2px 0 2px 10px;border-left:3px solid var(--red);font-size:.98rem;overflow-wrap:anywhere}
+.qa .a{display:block;color:var(--green)}
+.qa .a.wait{color:var(--soft)}
+.askb{display:block;background:none;border:0;padding:0;min-height:40px;color:var(--soft);font-size:.98rem;text-decoration:underline;cursor:pointer}
+.askb.in{display:inline;min-height:0;margin-left:8px;padding:6px 0;color:var(--red)}
+.askf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;padding:10px;border:2px dashed var(--ink);border-radius:14px 22px 16px 24px;background:#fff9df}
+.askf label,.askf input,.askf .nt{flex:1 1 100%}
+.rows li.asking{flex-wrap:wrap}
+.rows li.asking>div:first-child{flex:1 1 100%}
+.qn{display:inline-flex;align-items:center;justify-content:center;min-width:1.5em;height:1.5em;margin-left:6px;padding:0 6px;border-radius:999px;background:var(--red);color:#fff;font-size:.9rem;font-weight:700}
+.ask-q{font-size:1.15rem;margin:0 0 6px;overflow-wrap:anywhere}
+.editor .note{margin:0}
 .pastein{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .buyby input{max-width:15em}
 details{margin-top:22px;border-top:2px dashed var(--ink);padding-top:8px}
@@ -393,7 +405,7 @@ const family=new Map();
 for(const p of store.get(LS.family)||[]){try{const s=unpack(p);family.set(s.id,s)}catch(e){}}
 let claims=store.get(LS.claims);if(!claims||typeof claims!=='object'||Array.isArray(claims))claims={};
 const prefs=Object.assign({hide:false,snow:true,tab:''},store.get(LS.prefs)||{});
-const ui={view:'edit',note:'',busy:false};
+const ui={view:'edit',note:'',busy:false,ask:null,openItem:null};
 const saveFamily=()=>store.set(LS.family,[...family.values()].map(pack));
 const savePrefs=()=>store.set(LS.prefs,prefs);
 let saveTimer=0;
@@ -411,6 +423,7 @@ const SB={url:'https://vwnqozjnwiidamhubdjw.supabase.co',key:'sb_publishable_Ucd
 let sess=store.get(LS.sess),fam=store.get(LS.fam),signing=null,syncing=null,lastSig='';
 const others={};      /* sheet -> item -> [{name,share,bought}]: what other people have marked */
 const photos={};      /* sheet -> item -> picture */
+const asks={};        /* sheet -> item -> [{id,q,a,mine}]: questions asked about a thing, never with who asked */
 const names={};       /* a phone's identity -> the name it goes by */
 const saveFam=()=>store.set(LS.fam,fam);
 /* sheets shared with this phone by their own live link (#g=), from outside its family: [{code,id}] */
@@ -498,6 +511,8 @@ function sync(){
     /* a sheet this phone holds is this phone's: say so before any marks are asked for */
     for(const r of sheets)if(r.id===mine.id&&!mineIds.has(r.id)){await rpc('take_sheet',{sid:r.id});mineIds.add(r.id)}
     const rows=await api('GET','/rest/v1/claims?select=sheet_id,item_id,uid,share,bought,qty');
+    const qs=await rpc('questions_on',{sids:sheets.map(r=>r.id)}).catch(()=>null);
+    takeAsks(sheets.map(r=>r.id),qs);
     for(const id of fam.srv||[])if(!sheets.some(r=>r.id===id)){family.delete(id);delete others[id]}
     fam.srv=[];
     for(const r of sheets){
@@ -512,10 +527,17 @@ function sync(){
       takeMarks(r.id,rows);
     }
     saveFam();saveFamily();store.set(LS.claims,claims);
-    const sig=JSON.stringify([fam.who,sheets.map(r=>r.data&&r.data[3]),rows,members]),changed=sig!==lastSig;
+    const sig=JSON.stringify([fam.who,sheets.map(r=>r.data&&r.data[3]),rows,members,qs]),changed=sig!==lastSig;
     lastSig=sig;return changed;
   })().finally(()=>{syncing=null});
   return syncing;
+}
+/* the questions on these sheets, as the server sent them (nothing, if it couldn't be asked: what's here is kept) */
+function takeAsks(ids,rows){
+  if(!Array.isArray(rows))return;
+  for(const id of ids)asks[id]={};
+  for(const q of rows){const m=asks[q.sheet_id];if(!m||typeof q.body!=='string')continue;
+    (m[q.item_id]||(m[q.item_id]=[])).push({id:q.id,q:q.body.slice(0,300),a:String(q.answer||'').slice(0,300),mine:q.mine===true})}
 }
 /* what this phone and everyone else has marked on one sheet, from the rows the server sent */
 function takeMarks(id,rows){
@@ -532,10 +554,12 @@ function syncGuests(){
   if(!guests.length)return Promise.resolve(false);
   if(!gSyncing)gSyncing=(async()=>{
     const ids=guests.map(g=>g.id),inl='in.('+ids.join(',')+')';
-    const [sheets,rows,ppl]=await Promise.all([
+    const [sheets,rows,ppl,qs]=await Promise.all([
       api('GET','/rest/v1/sheets?id='+inl+'&select=id,name,data'),
       api('GET','/rest/v1/claims?sheet_id='+inl+'&select=sheet_id,item_id,uid,share,bought,qty'),
-      rpc('people',{sids:ids})]);
+      rpc('people',{sids:ids}),
+      rpc('questions_on',{sids:ids}).catch(()=>null)]);
+    takeAsks(ids,qs);
     for(const m of ppl)names[m.uid]=m.name;
     const gone=ids.filter(id=>!sheets.some(r=>r.id===id));
     if(gone.length){guests=guests.filter(g=>!gone.includes(g.id));saveGuests();for(const id of gone){family.delete(id);delete others[id]}}
@@ -544,7 +568,7 @@ function syncGuests(){
       s.id=r.id;family.set(r.id,s);takeMarks(r.id,rows);
     }
     saveFamily();store.set(LS.claims,claims);
-    const sig=JSON.stringify([sheets.map(r=>r.data&&r.data[3]),rows,ppl]),changed=sig!==gSig;
+    const sig=JSON.stringify([sheets.map(r=>r.data&&r.data[3]),rows,ppl,qs]),changed=sig!==gSig;
     gSig=sig;return changed;
   })().finally(()=>{gSyncing=null});
   return gSyncing;
@@ -847,9 +871,11 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag.on)dragEnd(fal
 /* ---------- my sheet ---------- */
 function listEditor(sec){
   const wrap=h('section',{class:'sec','data-k':sec.k});
-  let open=null;
+  let open=ui.openItem&&mine.lists[sec.k].some(i=>i.id===ui.openItem)?ui.openItem:null;
   const list=()=>mine.lists[sec.k];
-  const label=it=>[it.t,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗︎'):null];
+  const qsOf=it=>(asks[mine.id]||{})[it.id]||[];
+  const waiting=it=>qsOf(it).filter(q=>!q.a).length;
+  const label=it=>[it.t,waiting(it)?h('span',{class:'qn','aria-label':waiting(it)===1?'a question to answer':waiting(it)+' questions to answer'},'?'):null,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗︎'):null];
   function draw(focusId){
     const it=list().find(i=>i.id===open);
     fill(wrap,
@@ -889,7 +915,19 @@ function listEditor(sec){
   }
   function editor(it){
     const relabel=()=>{const b=document.getElementById('chip-'+it.id);if(b)fill(b,...label(it).filter(Boolean))};
+    /* after answering or clearing a question the whole page is drawn again (the note at the top counts them), with this item still open */
+    const again=()=>{ui.openItem=it.id;redraw()};
+    const qs=qsOf(it);
     return h('div',{class:'editor',role:'group','aria-label':'Details for '+it.t},
+      qs.map(q=>{const ta=h('textarea',{id:'qa-'+q.id,maxlength:300,placeholder:'Type your answer'},q.a);
+        return h('div',{class:'note'+(q.a?'':' warn')},h('label',{class:'f',for:'qa-'+q.id},'Someone asked:'),h('p',{class:'ask-q'},q.q),ta,
+          h('div',{class:'rowb',style:'margin-top:8px'},
+            h('button',{type:'button',class:'btn small red',onclick:async()=>{
+              const a=ta.value.trim();if(!a){ta.focus();return}
+              try{await rpc('answer_question',{qid:q.id,a});q.a=a;nudge();again();toast('Answered. It shows under the item for everyone who can see your sheet.')}
+              catch(e){toast(NO_GO)}}},q.a?'Change the answer':'Answer'),
+            h('button',{type:'button',class:'btn small quiet',onclick:()=>dropAsk(mine.id,it.id,q,again)},'Remove the question')))}),
+      qs.length?h('p',{class:'hint'},'Questions are anonymous: nobody is shown who asked. Answer here, or change the item below and remove the question.'):null,
       h('div',null,h('label',{class:'f',for:'t-'+it.id},'Item'),
         h('input',{type:'text',id:'t-'+it.id,value:it.t,maxlength:120,oninput:e=>{const v=e.target.value.trim();if(v){it.t=v;save();relabel()}}})),
       h('div',null,h('label',{class:'f',for:'u-'+it.id},'Link, if there’s a particular one (optional)'),
@@ -985,9 +1023,16 @@ function viewEdit(){
     panel.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'});
     if(ask&&navigator.share)navigator.share({title,text:'Here’s my Christmas cheat sheet 🎄',url}).catch(()=>{});
   }
+  /* questions waiting for an answer: said at the top, each one a tap away */
+  const pend=allItems(mine).map(i=>[i,((asks[mine.id]||{})[i.id]||[]).filter(q=>!q.a).length]).filter(x=>x[1]),np=pend.reduce((n,x)=>n+x[1],0);
+  const lists=SECTIONS.map(listEditor);ui.openItem=null;
   return h('div',{class:'paper'},
     h('div',{class:'title'},h('h1',null,'The Christmas Cheat Sheet'),mine.stickers.includes('tree')?doodle('tree'):null),
     h('p',{class:'lede'},'Fill this in so your people know exactly what to get you. It saves on this phone as you type.'),
+    np?h('div',{class:'note warn',id:'ask-banner'},h('strong',null,np===1?'Someone has a question about your list.':'There are '+np+' questions about your list.'),
+      ' It’s anonymous, so you’re not shown who asked. Tap to answer:',
+      h('div',{class:'rowb',style:'margin-top:8px'},pend.map(([i])=>h('button',{type:'button',class:'btn small',onclick:()=>{
+        ui.openItem=i.id;render();document.getElementById('chip-'+i.id)?.scrollIntoView({block:'start'})}},i.t)))):null,
     familyBanner(),
     allItems(mine).length?null:h('div',{class:'note pastein'},h('span',null,'Already keep a wish list somewhere, like a note on your phone?'),
       h('button',{type:'button',class:'btn small',id:'paste-in',onclick:()=>{flush();location.hash='#import'}},'Paste it in')),
@@ -998,7 +1043,7 @@ function viewEdit(){
     h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,'Clothing sizes')),
       h('div',{class:'sizes'},SIZES.map(([k,l,ph])=>h('div',null,h('label',{class:'f',for:'size-'+k},l),
         h('input',{type:'text',id:'size-'+k,value:mine.sizes[k],maxlength:24,placeholder:ph,autocomplete:'off',oninput:e=>{mine.sizes[k]=e.target.value;save()}}))))),
-    SECTIONS.map(listEditor),
+    lists,
     h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,h('label',{for:'notes'},'Extra notes'))),
       h('textarea',{id:'notes',maxlength:1000,style:'margin-top:8px',placeholder:'Anything else worth knowing: allergies, colors, “please no more socks”…',oninput:e=>{mine.notes=e.target.value;save()}},mine.notes)),
     doodlePad(),
@@ -1212,6 +1257,24 @@ function card(s,opt){
     let body;
     const pic=i=>{const src=!opt.print&&(photos[s.id]||{})[i.id];
       return src?h('button',{type:'button',class:'pic','aria-label':'Photo of '+i.t+'. Tap to make it bigger or smaller.',onclick:e=>e.currentTarget.classList.toggle('big')},h('img',{src,alt:'',loading:'lazy'})):null};
+    /* questions about a thing and their answers; where asking is on, a way to ask one */
+    const A=!opt.print&&opt.ask,asking=i=>!!(A&&ui.ask&&ui.ask.sid===s.id&&ui.ask.iid===i.id);
+    const askForm=i=>{
+      const inp=h('input',{type:'text',id:'askt-'+i.id,maxlength:300,value:ui.ask.text,placeholder:'e.g. what size?',autocomplete:'off',enterkeyhint:'send',oninput:e=>{ui.ask.text=e.target.value}});
+      return h('form',{class:'askf',onsubmit:e=>{e.preventDefault();A.send(i,inp.value)}},
+        h('label',{class:'f',for:'askt-'+i.id},'Your question for '+who(s)),inp,
+        h('button',{type:'submit',class:'btn small red'},'Ask'),h('button',{type:'button',class:'btn small quiet',onclick:()=>A.close(i)},'Cancel'),
+        h('span',{class:'nt'},'It’s anonymous. '+who(s)+' gets a notification and sees the question, but is never shown who asked. Neither is anyone else.'));
+    };
+    const qa=i=>{
+      if(opt.print)return null;
+      const L=(asks[s.id]||{})[i.id]||[];
+      return [L.map(q=>h('span',{class:'qa'},'Q: '+q.q,
+          q.mine&&A?h('button',{type:'button',class:'askb in','aria-label':'Take back your question: '+q.q,onclick:()=>A.drop(i,q)},'take it back'):null,
+          h('span',{class:q.a?'a':'a wait'},q.a?['A: ',noteKids(q.a)]:'Not answered yet'))),
+        A&&!asking(i)&&L.length<10?h('button',{type:'button',class:'askb',id:'ask-'+i.id,'aria-label':'Ask a question about '+i.t,onclick:()=>A.open(i)},'Ask a question'):null,
+        asking(i)?askForm(i):null];
+    };
     if(sec.claim&&!opt.print){
       const oth=(opt.claims&&others[s.id])||{};
       const sumOf=i=>(oth[i.id]||[]).reduce((n,x)=>n+(x.qty||1),0);
@@ -1221,26 +1284,26 @@ function card(s,opt){
         const me=opt.claims&&mineHere[i.id],got=!!me,o=oth[i.id]||[],full=taken(i)&&!got,by=listNames(o.map(x=>x.name));
         if(i.q>1){   /* several wanted: each person says how many they are getting */
           const n=got?Math.min(me.n||1,i.q):0,left=Math.max(0,i.q-sumOf(i)-n);
-          return h('li',{class:'many'+(left?'':' got')},
+          return h('li',{class:'many'+(left?'':' got')+(asking(i)?' asking':'')},
             h('div',null,h('span',{class:'it'},i.t),meta(i),
               opt.claims?h('span',{class:'by'},o.length?listNames(o.map(x=>x.name+' is getting '+x.qty))+'. ':'',left?left+' of '+i.q+' still needed':i.q+' of '+i.q+' covered'):null,
-              pic(i)),
+              pic(i),qa(i)),
             opt.claims&&!full?h('div',{class:'cnt'},
               got?h('button',{type:'button',class:'btn step',id:'less-'+i.id,'aria-label':'One fewer: '+i.t,disabled:n<=1,onclick:()=>opt.onQty(i,n-1,'less-'+i.id)},'−'):null,
               h('button',{type:'button',class:'btn claim',id:'claim-'+i.id,'aria-pressed':String(got),
                 'aria-label':(got?'You’re getting '+n+' of ':o.length?'I’m getting the rest of ':'I’m getting all of ')+i.t,onclick:e=>opt.onClaim(i,e.currentTarget)},got?'✓ I’m getting '+n:o.length?'I’m getting the rest':'I’m getting these'),
               got?h('button',{type:'button',class:'btn step',id:'more-'+i.id,'aria-label':'One more: '+i.t,disabled:!left,onclick:()=>opt.onQty(i,n+1,'more-'+i.id)},'+'):null):null);
         }
-        return h('li',{class:got||full?'got':''},
+        return h('li',{class:(got||full?'got':'')+(asking(i)?' asking':'')},
           h('div',null,h('span',{class:'it'},i.t),meta(i),
             o.length?h('span',{class:'by'},full?by+(o.length>1?' have':' has')+' this':got?'You’re in on this with '+by:by+(o.length>1?' are':' is')+' going in on this'):null,
             got&&opt.onShare&&!o.length?h('label',{class:'check small'},h('input',{type:'checkbox',id:'sh-'+i.id,checked:!!me.sh,onchange:e=>opt.onShare(i,e.target.checked)}),'Others can chip in'):null,
-            pic(i)),
+            pic(i),qa(i)),
           opt.claims&&!full?h('button',{type:'button',class:'btn claim',id:'claim-'+i.id,'aria-pressed':String(got),
             'aria-label':(got?'You’re getting ':o.length?'Chip in on ':'I’m getting ')+i.t,onclick:e=>opt.onClaim(i,e.currentTarget)},got?'✓ I’m getting this':o.length?'Chip in':'I’m getting this'):null);
       })):h('p',{class:'empty'},'Everything here is covered.');
     }else if(sec.claim){
-      body=h('ul',{class:'rows'},items.map(i=>h('li',null,h('div',null,h('span',{class:'it'},i.t),meta(i),pic(i)))));
+      body=h('ul',{class:'rows'},items.map(i=>h('li',null,h('div',null,h('span',{class:'it'},i.t),meta(i),pic(i),qa(i)))));
     }else body=h('ul',{class:'tags'},items.map(i=>h('li',null,i.t,meta(i))));
     cols.append(h('section',{class:'sec'},h('div',{class:'sec-h'},h('h2',null,sec.title),sec.dd&&s.stickers.includes(sec.dd)?doodle(sec.dd):null),body));
   }
@@ -1448,7 +1511,9 @@ function viewFamily(){
     else{
       const s=family.get(prefs.tab),shared=onList(s.id);
       if(shared&&!seen.has(s.id)){seen.add(s.id);loadPhotos(s.id).then(ch=>{if(ch&&prefs.tab===s.id&&panel.isConnected)draw()})}
-      const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw),onQty:(i,n,f)=>setQty(s,i,n,draw,f),onShare:shared?(i,v)=>setShare(s,i,v,draw):null}),hid=+c.dataset.hidden;
+      const c=card(s,{claims:true,onClaim:(i,btn)=>toggleClaim(s,i,btn,draw),onQty:(i,n,f)=>setQty(s,i,n,draw,f),onShare:shared?(i,v)=>setShare(s,i,v,draw):null,
+        ask:shared?{open:i=>{ui.ask={sid:s.id,iid:i.id,text:''};draw('askt-'+i.id)},close:i=>{ui.ask=null;draw('ask-'+i.id)},
+          send:(i,t)=>sendAsk(s,i,t,draw),drop:(i,q)=>dropAsk(s.id,i.id,q,()=>draw('ask-'+i.id))}:null}),hid=+c.dataset.hidden;
       fill(panel,
         ui.note?h('p',{class:'note'},ui.note==='new'?'Saved to Family on this phone. Open other people’s links and their sheets show up here too.':who(s)+' sent a newer sheet. What you marked is still marked.'):null,
         inFamily(s.id)?null:isGuestOf(s.id)&&!(prefs.gname||mine.name).trim()?guestName():null,
@@ -1485,6 +1550,24 @@ function guestName(){
     catch(x){toast('That didn’t go through. Check your connection and try again.')}}},
     h('label',{class:'f',for:'guest-name'},'Your name, so the others can see who’s getting what'),
     h('div',{class:'add'},inp,h('button',{type:'submit',class:'btn'},'Save')));
+}
+/* ---------- a question about a thing on someone's sheet ("what size are the chairs?"). It is anonymous: the sheet's
+   owner is told there is one and sees it, never who asked. Everyone who can see the sheet sees it and the answer. ---------- */
+const NO_GO='That didn’t go through. Check your connection and try again.';
+const nudge=()=>fnCall('POST',{}).catch(()=>{});   /* asks the sender to send what is due now, not at the next five minutes */
+async function sendAsk(s,i,text,draw){
+  text=String(text).trim().slice(0,300);
+  if(!text){document.getElementById('askt-'+i.id)?.focus();return}
+  try{
+    const id=await rpc('ask_question',{sid:s.id,iid:i.id,q:text});
+    const m=asks[s.id]||(asks[s.id]={});(m[i.id]||(m[i.id]=[])).push({id,q:text,a:'',mine:true});
+    ui.ask=null;draw('ask-'+i.id);nudge();
+    toast('Asked. '+who(s)+' is told there’s a question, never who asked.');
+  }catch(e){toast(/too many/.test(e.message)?'That’s a lot of questions for one day. Try again tomorrow.':/enough/.test(e.message)?'That one has plenty of questions already.':NO_GO)}
+}
+async function dropAsk(sid,iid,q,then){
+  try{await rpc('drop_question',{qid:q.id});const L=(asks[sid]||{})[iid]||[],n=L.indexOf(q);if(n>=0)L.splice(n,1);then()}
+  catch(e){toast(NO_GO)}
 }
 const mineOn=(s,i)=>'/rest/v1/claims?sheet_id=eq.'+s.id+'&item_id=eq.'+i.id+'&uid=eq.'+sess.uid;
 async function toggleClaim(s,i,btn,draw){
@@ -1717,7 +1800,10 @@ document.addEventListener('visibilitychange',refresh);
 /* opening the app clears the notifications waiting and the red number on its icon */
 function seenPush(){if(document.hidden)return;navigator.clearAppBadge?.().catch(()=>{});navigator.serviceWorker?.ready.then(r=>r.getNotifications()).then(ns=>ns.forEach(n=>n.close())).catch(()=>{})}
 document.addEventListener('visibilitychange',seenPush);seenPush();
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data&&e.data.go==='family'&&location.hash!=='#family')location.hash='#family'});
+navigator.serviceWorker?.addEventListener('message',e=>{
+  if(e.data&&e.data.go==='family'&&location.hash!=='#family')location.hash='#family';
+  if(e.data&&e.data.go==='edit'){if(location.hash&&location.hash!=='#')location.hash='';refresh()}   /* a question about my own sheet */
+});
 if(pushOn())keepPush(false).catch(()=>{});
 if(homeApp()&&!prefs.homeDone){prefs.homeDone=1;savePrefs()}
 maybeHome(false);

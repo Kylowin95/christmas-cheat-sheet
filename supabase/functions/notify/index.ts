@@ -4,6 +4,8 @@
 //   POST {hello:{...}}    "Notifications are on" to the one phone that just turned them on
 //   POST (anything else)  every sheet quiet for ten minutes with new things: "Kyle added 3 new things"
 //                         to the family and the sheet's guests who turned notifications on, never its owners.
+//                         Also: "Someone has a question about …" to a sheet's owner, and "… answered your
+//                         question" to whoever asked. The page calls this right after asking or answering.
 // Run every five minutes by pg_cron (supabase.sql).
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -81,5 +83,25 @@ Deno.serve(async (req) => {
     await db.rpc("announced", { sid: s.id, ids: items.map(([id]) => id) });
     out[s.id] = { fresh: fresh.length, sent };
   }
-  return Response.json({ ok: true, out }, { headers: cors });
+
+  // Questions about a thing on a sheet: the sheet's owner hears there is one (never who asked);
+  // the asker hears when it is answered.
+  const { data: qs } = await db.rpc("questions_to_tell");
+  let asked = 0, answered = 0;
+  for (const q of qs ?? []) {
+    const title = String(q.title ?? "").slice(0, 60);
+    let subs, msg;
+    if (q.kind === "asked") {
+      subs = (await db.rpc("owner_push", { sid: q.sheet_id })).data;
+      msg = { title: "Someone has a question about " + (title ? "“" + title + "”" : "your list"), body: q.body, tag: "q-" + q.id, url: PAGE, go: "edit" };
+      asked++;
+    } else {
+      subs = (await db.rpc("uid_push", { u: q.asker })).data;
+      msg = { title: (q.sheet_name || "Someone") + " answered your question", body: (title ? title + ": " : "") + q.answer, tag: "a-" + q.id, url: PAGE + "#family", go: "family" };
+      answered++;
+    }
+    for (const sub of subs ?? []) await send(sub, msg);
+    await db.rpc("question_told", { qid: q.id, k: q.kind });
+  }
+  return Response.json({ ok: true, out, asked, answered }, { headers: cors });
 });

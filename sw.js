@@ -46,7 +46,7 @@ self.addEventListener('push', e => {
   e.waitUntil((async () => {
     await self.registration.showNotification(m.title || 'Family Xmas', {
       body: m.body || '', tag: m.tag || 'family-xmas', icon: 'icon-180.png', badge: 'icon-180.png',
-      data: { url: m.url || self.registration.scope }
+      data: { url: m.url || self.registration.scope, go: m.go || 'family' }
     });
     const n = (await self.registration.getNotifications()).length;
     if (self.navigator.setAppBadge) await self.navigator.setAppBadge(n).catch(() => {});
@@ -57,7 +57,7 @@ self.addEventListener('notificationclick', e => {
   const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of open) if (c.url.startsWith(self.registration.scope)) { await c.focus(); c.postMessage({ go: 'family' }); return; }
+    for (const c of open) if (c.url.startsWith(self.registration.scope)) { await c.focus(); c.postMessage({ go: (e.notification.data && e.notification.data.go) || 'family' }); return; }
     await self.clients.openWindow(url);
   })());
 });

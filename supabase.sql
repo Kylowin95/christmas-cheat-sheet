@@ -312,3 +312,90 @@ create extension if not exists pg_net with schema extensions;
 select cron.unschedule('family-xmas-notify') where exists (select 1 from cron.job where jobname = 'family-xmas-notify');
 select cron.schedule('family-xmas-notify', '*/5 * * * *',
   $$ select net.http_post(url := 'https://vwnqozjnwiidamhubdjw.supabase.co/functions/v1/notify', body := '{}'::jsonb, headers := '{"Content-Type":"application/json"}'::jsonb) $$);
+
+-- Questions (Kyle, 2026-12-10): anyone who may mark a sheet can ask about a thing on it ("what size are the chairs?").
+-- The question is anonymous: who asked is kept here only so they can take it back, and is never sent to anyone.
+-- The sheet's owners see the question (it gives nothing away about who is getting what), are notified, and can answer;
+-- everyone who can see the sheet sees the question and the answer. The table is reached only through these functions.
+create table if not exists questions (
+  id uuid primary key default gen_random_uuid(),
+  sheet_id text not null references sheets on delete cascade,
+  item_id text not null check (item_id ~ '^[a-z0-9]{1,8}$'),
+  uid uuid not null,
+  body text not null check (char_length(body) between 1 and 300),
+  answer text not null default '' check (char_length(answer) <= 300),
+  created_at timestamptz not null default now(),
+  told_owner_at timestamptz,
+  told_asker_at timestamptz
+);
+create index if not exists questions_sheet on questions (sheet_id);
+alter table questions enable row level security;
+revoke all on questions from anon, public, authenticated;
+
+create or replace function ask_question(sid text, iid text, q text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare qid uuid; b text := left(btrim(coalesce(q, '')), 300);
+begin
+  if auth.uid() is null then raise exception 'sign in first'; end if;
+  if owns(sid) or not (in_sheet_family(sid) or is_guest(sid)) then raise exception 'not allowed'; end if;
+  if b = '' then raise exception 'nothing asked'; end if;
+  if not exists (select 1 from sheets s, gift_items(s.data) g where s.id = sid and g.id = iid) then raise exception 'no such thing'; end if;
+  if (select count(*) from questions where uid = auth.uid() and created_at > now() - interval '1 day') >= 30 then
+    raise exception 'too many questions today'; end if;
+  if (select count(*) from questions where sheet_id = sid and item_id = iid) >= 10 then
+    raise exception 'enough questions on this one'; end if;
+  insert into questions (sheet_id, item_id, uid, body) values (sid, iid, auth.uid(), b) returning id into qid;
+  return qid;
+end $$;
+
+-- The questions on these sheets, for anyone who may see them. "mine" is true only on the asker's own phone.
+create or replace function questions_on(sids text[]) returns table (id uuid, sheet_id text, item_id text, body text, answer text, mine boolean)
+language sql stable security definer set search_path = public as $$
+  select q.id, q.sheet_id, q.item_id, q.body, q.answer, q.uid = auth.uid()
+    from questions q
+   where q.sheet_id = any(sids) and (owns(q.sheet_id) or in_sheet_family(q.sheet_id) or is_guest(q.sheet_id))
+   order by q.created_at
+$$;
+
+-- Only the sheet's owner answers. A changed answer is told to the asker again; an emptied one is not.
+create or replace function answer_question(qid uuid, a text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  update questions set answer = left(btrim(coalesce(a, '')), 300), told_asker_at = null, told_owner_at = coalesce(told_owner_at, now())
+   where id = qid and owns(sheet_id);
+  if not found then raise exception 'not your sheet'; end if;
+end $$;
+
+-- The sheet's owner may clear a question away; the asker may take theirs back.
+create or replace function drop_question(qid uuid) returns void
+language sql security definer set search_path = public as $$
+  delete from questions where id = qid and (owns(sheet_id) or uid = auth.uid())
+$$;
+
+revoke all on function ask_question(text, text, text), questions_on(text[]), answer_question(uuid, text), drop_question(uuid) from anon, public;
+grant execute on function ask_question(text, text, text), questions_on(text[]), answer_question(uuid, text), drop_question(uuid) to authenticated;
+
+-- For the sender only (service role): questions the owner has not been told about, and answers the asker has not.
+create or replace function questions_to_tell() returns table (id uuid, kind text, sheet_id text, sheet_name text, title text, body text, answer text, asker uuid)
+language sql stable security definer set search_path = public as $$
+  select q.id, case when q.told_owner_at is null then 'asked' else 'answered' end, q.sheet_id, s.name,
+         coalesce((select g.title from gift_items(s.data) g where g.id = q.item_id limit 1), ''), q.body, q.answer, q.uid
+    from questions q join sheets s on s.id = q.sheet_id
+   where q.told_owner_at is null or (q.answer <> '' and q.told_asker_at is null)
+$$;
+create or replace function question_told(qid uuid, k text) returns void
+language sql security definer set search_path = public as $$
+  update questions set told_owner_at = case when k = 'asked' then now() else told_owner_at end,
+                       told_asker_at = case when k = 'answered' then now() else told_asker_at end
+   where id = qid
+$$;
+create or replace function owner_push(sid text) returns setof push_subs
+language sql stable security definer set search_path = public as $$
+  select p.* from push_subs p where p.uid in (select o.uid from sheet_owners o where o.sheet_id = sid)
+$$;
+create or replace function uid_push(u uuid) returns setof push_subs
+language sql stable security definer set search_path = public as $$
+  select p.* from push_subs p where p.uid = u
+$$;
+revoke all on function questions_to_tell(), question_told(uuid, text), owner_push(text), uid_push(uuid) from anon, public, authenticated;
+grant execute on function questions_to_tell(), question_told(uuid, text), owner_push(text), uid_push(uuid) to service_role;
