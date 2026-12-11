@@ -707,6 +707,22 @@ function doodle(name){
   return s;
 }
 const strokePts=s=>{const p=[];for(let i=0;i<s.length;i+=2)p.push([PEN.indexOf(s[i]),PEN.indexOf(s[i+1])]);return p};
+/* a line kept on a coarse grid comes out as a staircase. Fewer points, chosen well, draw it as the hand meant it:
+   the points that stray from the line between their neighbours by more than eps are kept, the rest let go */
+function tidy(p,eps){
+  if(p.length<3)return p.slice();
+  const keep=new Uint8Array(p.length);keep[0]=keep[p.length-1]=1;
+  const stack=[[0,p.length-1]];
+  while(stack.length){
+    const [a,b]=stack.pop();const [ax,ay]=p[a],[bx,by]=p[b],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);
+    let far=-1,fd=eps;
+    for(let i=a+1;i<b;i++){const d=len?Math.abs(dy*(p[i][0]-ax)-dx*(p[i][1]-ay))/len:Math.hypot(p[i][0]-ax,p[i][1]-ay);if(d>fd){fd=d;far=i}}
+    if(far>0){keep[far]=1;stack.push([a,far],[far,b])}
+  }
+  return p.filter((_,i)=>keep[i]);
+}
+/* how a kept stroke is drawn: tidied, so doodles drawn before this was here look better too */
+const shown=s=>tidy(strokePts(s),.9);
 function strokeD(p){
   if(p.length===1)return`M${p[0][0]} ${p[0][1]}h.01`;
   let d=`M${p[0][0]} ${p[0][1]}`;
@@ -718,7 +734,7 @@ function art(strokes,cls,label){
   const all=strokes.flatMap(strokePts),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
   const x0=Math.min(...xs)-2,y0=Math.min(...ys)-2,w=Math.max(...xs)-x0+2,ht=Math.max(...ys)-y0+2;
   const svg=svgEl('svg',{viewBox:[x0,y0,w,ht].join(' '),class:cls,role:'img','aria-label':label,style:'width:'+Math.max(18,Math.round(w/93*100))+'%'});
-  for(const s of strokes)svg.append(svgEl('path',{class:'ink',d:strokeD(strokePts(s))}));
+  for(const s of strokes)svg.append(svgEl('path',{class:'ink',d:strokeD(shown(s))}));
   return svg;
 }
 
@@ -891,19 +907,27 @@ function listEditor(sec){
 function doodlePad(){
   const svg=svgEl('svg',{viewBox:'-1 -1 93 59',class:'pad',role:'img','aria-label':'Your doodle. Draw with a finger or a mouse.'});
   const count=()=>mine.doodle.reduce((n,s)=>n+s.length/2,0);
-  const redraw=()=>{fill(svg,...mine.doodle.map(s=>svgEl('path',{class:'ink',d:strokeD(strokePts(s))})))};
+  const redraw=()=>{fill(svg,...mine.doodle.map(s=>svgEl('path',{class:'ink',d:strokeD(shown(s))})))};
   let cur=null,live=null;
-  const at=e=>{const r=svg.getBoundingClientRect();return[Math.max(0,Math.min(91,Math.round((e.clientX-r.left)/r.width*93-1))),Math.max(0,Math.min(57,Math.round((e.clientY-r.top)/r.height*59-1)))]};
+  /* the finger is followed exactly while drawing; the line is tidied and put on the sheet's grid when it lifts */
+  const at=e=>{const r=svg.getBoundingClientRect();return[Math.max(0,Math.min(91,(e.clientX-r.left)/r.width*93-1)),Math.max(0,Math.min(57,(e.clientY-r.top)/r.height*59-1))]};
   svg.addEventListener('pointerdown',e=>{
     if(count()>=MAX_POINTS){toast('The doodle is full. Undo a line to draw more.');return}
     e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(x){}
     cur=[at(e)];live=svgEl('path',{class:'ink',d:strokeD(cur)});svg.append(live);
   });
   svg.addEventListener('pointermove',e=>{
-    if(!cur)return;const p=at(e),l=cur[cur.length-1];
-    if((p[0]!==l[0]||p[1]!==l[1])&&cur.length<400){cur.push(p);live.setAttribute('d',strokeD(cur))}
+    if(!cur)return;
+    const evs=e.getCoalescedEvents?e.getCoalescedEvents():[];
+    for(const ev of evs.length?evs:[e]){const p=at(ev),l=cur[cur.length-1];if(Math.hypot(p[0]-l[0],p[1]-l[1])>=.35&&cur.length<3000)cur.push(p)}
+    live.setAttribute('d',strokeD(cur));
   });
-  const end=()=>{if(!cur)return;mine.doodle.push(cur.map(p=>PEN[p[0]]+PEN[p[1]]).join(''));cur=live=null;save()};
+  const end=()=>{
+    if(!cur)return;
+    const pts=[];for(const [x,y] of tidy(cur,.6)){const q=[Math.round(x),Math.round(y)],l=pts[pts.length-1];if(!l||l[0]!==q[0]||l[1]!==q[1])pts.push(q)}
+    const kept=tidy(pts,.5).slice(0,400);
+    mine.doodle.push(kept.map(p=>PEN[p[0]]+PEN[p[1]]).join(''));cur=live=null;save();redraw();
+  };
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
   redraw();
   return h('section',{class:'sec'},
