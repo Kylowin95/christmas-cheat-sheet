@@ -80,6 +80,15 @@ input::placeholder,textarea::placeholder{color:#767b88;opacity:1}
 .chips{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;max-width:100%;background:var(--paper-hi);border:2px solid var(--ink);border-radius:var(--wob)}
 .chip.open{background:#fdeeb9}
+.chips:empty{margin:0}
+.chips .chip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.chip-ed{flex:0 0 100%;min-width:0;scroll-margin:12px 0 170px}
+.chip-ed .editor{margin-top:0}
+.drag-src{opacity:.3}
+.drag-ghost{position:fixed;left:0;top:0;z-index:45;pointer-events:none;box-shadow:0 10px 22px rgba(0,0,0,.3);transform-origin:20% 50%}
+.drop-mark{flex:0 0 100%;height:0;margin:-2px 0;border-top:4px solid var(--red);border-radius:4px}
+body.dragging{-webkit-user-select:none;user-select:none;cursor:grabbing}
+body.dragging .chips:empty{min-height:48px;margin:10px 0 0;border:2px dashed var(--soft);border-radius:14px}
 .chip button{background:none;border:0;cursor:pointer;min-height:44px}
 .chip-main{padding:4px 4px 4px 14px;text-align:left;overflow-wrap:anywhere;min-width:44px}
 .chip-x{padding:0 12px 0 8px;font-size:1.3rem;color:var(--red);min-width:44px}
@@ -724,9 +733,91 @@ async function copyText(text,input){
   catch(e){try{if(!input)return false;input.focus();input.select();input.setSelectionRange(0,text.length);return document.execCommand('copy')}catch(e2){return false}}
 }
 
+/* ---------- hold an item, then drag it: to another place in its list, or into another list ---------- */
+const drag={t:0,armed:false,on:false,it:null,from:'',li:null,ghost:null,mark:null,x:0,y:0,sx:0,sy:0,dx:0,dy:0,raf:0,touched:0};
+let skipClick=0;
+function dragArm(e,it,k){
+  if(drag.on||drag.t||drag.armed||e.target.closest('.chip-x'))return;
+  const touch=!!e.touches;
+  if(touch){if(e.touches.length!==1)return;drag.touched=Date.now()}
+  else if(e.button!==0||Date.now()-drag.touched<800)return;   /* a phone also sends a made-up mouse press after a tap */
+  const p=touch?e.touches[0]:e;
+  Object.assign(drag,{it,from:k,li:e.currentTarget,x:p.clientX,y:p.clientY,sx:p.clientX,sy:p.clientY});
+  if(touch)drag.t=setTimeout(dragBegin,380);else drag.armed=true;   /* a finger holds; a mouse just pulls */
+}
+function dragBegin(){
+  drag.t=0;drag.armed=false;
+  if(!drag.li||!drag.li.isConnected)return;
+  drag.on=true;
+  const r=drag.li.getBoundingClientRect(),g=drag.li.cloneNode(true);
+  g.className='chip drag-ghost';g.setAttribute('aria-hidden','true');g.style.width=r.width+'px';
+  g.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+  drag.dx=drag.x-r.left;drag.dy=drag.y-r.top;drag.ghost=g;document.body.append(g);
+  drag.mark=h('li',{class:'drop-mark','aria-hidden':'true'});
+  drag.li.classList.add('drag-src');document.body.classList.add('dragging');
+  try{getSelection().removeAllRanges()}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  const tick=()=>{
+    if(!drag.on)return;
+    const edge=drag.y<96?drag.y-96:drag.y>innerHeight-170?drag.y-(innerHeight-170):0;
+    if(edge)scrollBy(0,Math.max(-16,Math.min(16,edge/5)));
+    dragMove();drag.raf=requestAnimationFrame(tick);
+  };
+  tick();
+}
+function dragMove(){
+  drag.ghost.style.transform='translate('+(drag.x-drag.dx)+'px,'+(drag.y-drag.dy)+'px) rotate(-1.5deg)';
+  const el=document.elementFromPoint(drag.x,drag.y);if(!el||el.closest('.drop-mark'))return;
+  const chip=el.closest('li.chip'),m=drag.mark;
+  if(chip&&chip.parentNode.dataset.k){
+    const r=chip.getBoundingClientRect(),sib=[chip.previousElementSibling,chip.nextElementSibling].filter(s=>s&&s.classList.contains('chip'));
+    const shared=sib.some(s=>{const q=s.getBoundingClientRect();return q.top<r.bottom-4&&q.bottom>r.top+4});   /* short items can sit side by side */
+    const before=shared?drag.x<r.left+r.width/2:drag.y<r.top+r.height/2;
+    let ref=before?chip:chip.nextElementSibling;
+    if(ref&&ref.classList.contains('chip-ed'))ref=ref.nextElementSibling;
+    if(ref!==m&&(m.parentNode!==chip.parentNode||m.nextElementSibling!==ref))chip.parentNode.insertBefore(m,ref);
+    return;
+  }
+  const sec=el.closest('section.sec[data-k]');if(!sec)return;
+  const ul=sec.querySelector('ul.chips');
+  if(!(m.parentNode===ul&&ul.contains(el)))ul.append(m);   /* over the heading or the Add box: the end of that list */
+}
+function dragEnd(drop){
+  clearTimeout(drag.t);drag.t=0;drag.armed=false;
+  if(!drag.on)return;
+  if(drop)dragMove();
+  drag.on=false;cancelAnimationFrame(drag.raf);skipClick=Date.now()+450;
+  const m=drag.mark,ul=m.parentNode,it=drag.it,from=mine.lists[drag.from];
+  let k='',at=0;
+  if(drop&&ul){k=ul.dataset.k;for(let n=ul.firstElementChild;n&&n!==m;n=n.nextElementSibling)if(n.classList.contains('chip')&&n!==drag.li)at++}
+  drag.ghost.remove();m.remove();drag.li.classList.remove('drag-src');document.body.classList.remove('dragging');
+  const was=from.indexOf(it);
+  if(!k||was<0||(k===drag.from&&at===was))return;
+  const to=mine.lists[k],title=SECTIONS.find(x=>x.k===k).title;
+  if(to!==from&&to.length>=60){toast('“'+title+'” is full.');return}
+  const redo=()=>{save();const y=scrollY;render();scrollTo(0,y)};
+  from.splice(was,1);to.splice(at,0,it);redo();
+  if(to!==from)toast('Moved “'+it.t+'” to '+title+'.',{label:'Undo',fn:()=>{const n=to.indexOf(it);if(n<0)return;to.splice(n,1);from.splice(Math.min(was,from.length),0,it);redo()}});
+}
+document.addEventListener('touchmove',e=>{
+  const p=e.touches[0];
+  if(drag.on){e.preventDefault();drag.x=p.clientX;drag.y=p.clientY;dragMove()}
+  else if(drag.t&&Math.hypot(p.clientX-drag.sx,p.clientY-drag.sy)>10){clearTimeout(drag.t);drag.t=0}   /* that was a scroll */
+},{passive:false});
+document.addEventListener('touchend',e=>{if(drag.on)e.preventDefault();dragEnd(true)},{passive:false});
+document.addEventListener('touchcancel',()=>dragEnd(false));
+document.addEventListener('mousemove',e=>{
+  if(drag.on){drag.x=e.clientX;drag.y=e.clientY;dragMove()}
+  else if(drag.armed&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6){drag.x=e.clientX;drag.y=e.clientY;dragBegin()}
+});
+document.addEventListener('mouseup',()=>dragEnd(true));
+document.addEventListener('contextmenu',e=>{if(drag.on||drag.t)e.preventDefault()});
+document.addEventListener('click',e=>{if(Date.now()<skipClick){e.preventDefault();e.stopPropagation()}},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drag.on)dragEnd(false)});
+
 /* ---------- my sheet ---------- */
 function listEditor(sec){
-  const wrap=h('section',{class:'sec'});
+  const wrap=h('section',{class:'sec','data-k':sec.k});
   let open=null;
   const list=()=>mine.lists[sec.k];
   const label=it=>[it.t,it.q>1?h('span',{class:'qty','aria-label':it.q+' of these'},'× '+it.q):null,it.p?h('span',{class:'price','aria-label':'price '+PRICE_WORDS[it.p]},'$'.repeat(it.p)):null,it.u?h('span',{class:'lk','aria-label':'has a link'},'↗︎'):null];
@@ -734,16 +825,19 @@ function listEditor(sec){
     const it=list().find(i=>i.id===open);
     fill(wrap,
       h('div',{class:'sec-h'},h('h2',{id:'h-'+sec.k},sec.title),sec.dd&&mine.stickers.includes(sec.dd)?doodle(sec.dd):null),
-      list().length?h('ul',{class:'chips','aria-labelledby':'h-'+sec.k},list().map(i=>h('li',{class:'chip'+(i.id===open?' open':'')},
+      sec.k==='need'&&allItems(mine).length>1?h('p',{class:'hint'},'Tap an item for its details. Hold one and drag it to reorder, or into another list.'):null,
+      /* the details open right under the item, before the next one. The list is always there, even empty, so an item can be dropped into it. */
+      h('ul',{class:'chips','data-k':sec.k,'aria-labelledby':'h-'+sec.k},list().map(i=>[h('li',{class:'chip'+(i.id===open?' open':''),ontouchstart:e=>dragArm(e,i,sec.k),onmousedown:e=>dragArm(e,i,sec.k)},
         h('button',{type:'button',class:'chip-main',id:'chip-'+i.id,'aria-expanded':String(i.id===open),title:'Add a link, how many, a note or a price',onclick:()=>{open=open===i.id?null:i.id;draw('chip-'+i.id)}},label(i)),
-        h('button',{type:'button',class:'chip-x','aria-label':'Remove '+i.t,onclick:()=>remove(i)},'×')))):null,
-      it?editor(it):null,
+        h('button',{type:'button',class:'chip-x','aria-label':'Remove '+i.t,onclick:()=>remove(i)},'×')),
+        i.id===open?h('li',{class:'chip-ed'},editor(i)):null])),
       h('form',{class:'add',onsubmit:e=>{e.preventDefault();add(e.target.elements[0])}},
         h('label',{class:'sr',for:'add-'+sec.k},'Add to '+sec.title),
         h('input',{type:'text',id:'add-'+sec.k,placeholder:sec.ph,maxlength:120,autocomplete:'off',enterkeyhint:'done'}),
         h('button',{type:'submit',class:'btn'},'Add'))
     );
-    if(focusId){const f=document.getElementById(focusId);if(f)f.focus()}
+    if(focusId){const f=document.getElementById(focusId);if(f)f.focus({preventScroll:focusId.startsWith('chip-')})}
+    const ed=wrap.querySelector('.chip-ed');if(ed&&focusId&&focusId.startsWith('chip-'))ed.scrollIntoView({block:'nearest',behavior:still()?'auto':'smooth'});
   }
   function add(input){
     const t=input.value.trim();if(!t)return;
