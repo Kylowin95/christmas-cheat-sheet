@@ -723,6 +723,19 @@ function tidy(p,eps){
 }
 /* how a kept stroke is drawn: tidied, so doodles drawn before this was here look better too */
 const shown=s=>tidy(strokePts(s),.9);
+/* a kept stroke is drawn point to point: corners stay corners (curves through them turned a star's points into loops) */
+function lineD(p){
+  if(p.length<3)return p.length===1?`M${p[0][0]} ${p[0][1]}h.01`:`M${p[0][0]} ${p[0][1]}L${p[1][0]} ${p[1][1]}`;
+  /* a turn sharper than about 55 degrees is a corner and drawn as one; gentler turns are rounded */
+  const corner=i=>{const [ax,ay]=p[i-1],[bx,by]=p[i],[cx,cy]=p[i+1],u=[bx-ax,by-ay],v=[cx-bx,cy-by],l=Math.hypot(...u)*Math.hypot(...v);
+    return !l||(u[0]*v[0]+u[1]*v[1])/l<.57};
+  let d=`M${p[0][0]} ${p[0][1]}`;
+  for(let i=1;i<p.length-1;i++){
+    const m=[(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2];
+    d+=corner(i)?`L${p[i][0]} ${p[i][1]}L${m[0]} ${m[1]}`:`Q${p[i][0]} ${p[i][1]} ${m[0]} ${m[1]}`;
+  }
+  const e=p[p.length-1];return d+`L${e[0]} ${e[1]}`;
+}
 function strokeD(p){
   if(p.length===1)return`M${p[0][0]} ${p[0][1]}h.01`;
   let d=`M${p[0][0]} ${p[0][1]}`;
@@ -734,7 +747,7 @@ function art(strokes,cls,label){
   const all=strokes.flatMap(strokePts),xs=all.map(p=>p[0]),ys=all.map(p=>p[1]);
   const x0=Math.min(...xs)-2,y0=Math.min(...ys)-2,w=Math.max(...xs)-x0+2,ht=Math.max(...ys)-y0+2;
   const svg=svgEl('svg',{viewBox:[x0,y0,w,ht].join(' '),class:cls,role:'img','aria-label':label,style:'width:'+Math.max(18,Math.round(w/93*100))+'%'});
-  for(const s of strokes)svg.append(svgEl('path',{class:'ink',d:strokeD(shown(s))}));
+  for(const s of strokes)svg.append(svgEl('path',{class:'ink',d:lineD(shown(s))}));
   return svg;
 }
 
@@ -907,7 +920,7 @@ function listEditor(sec){
 function doodlePad(){
   const svg=svgEl('svg',{viewBox:'-1 -1 93 59',class:'pad',role:'img','aria-label':'Your doodle. Draw with a finger or a mouse.'});
   const count=()=>mine.doodle.reduce((n,s)=>n+s.length/2,0);
-  const redraw=()=>{fill(svg,...mine.doodle.map(s=>svgEl('path',{class:'ink',d:strokeD(shown(s))})))};
+  const redraw=()=>{fill(svg,...mine.doodle.map(s=>svgEl('path',{class:'ink',d:lineD(shown(s))})))};
   let cur=null,live=null;
   /* the finger is followed exactly while drawing; the line is tidied and put on the sheet's grid when it lifts */
   const at=e=>{const r=svg.getBoundingClientRect();return[Math.max(0,Math.min(91,(e.clientX-r.left)/r.width*93-1)),Math.max(0,Math.min(57,(e.clientY-r.top)/r.height*59-1))]};
